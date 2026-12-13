@@ -25,8 +25,9 @@ miniature focus fall-off of a real stop-motion set without tilt-shift tricks.
 | Paint masks | colour | "mask" colour attribute written by the sculpt (nose/ear red, scalp, flush, soles) |
 | Response | BSDF | roughness 0.65–0.95, specular 0.28, SSS 0.02–0.1 with ~0.8 mm radius, almost no sheen |
 
-Large/medium layers use Cycles adaptive subdivision (`Subdivision` modifier,
-adaptive, 1 px dicing), so dents and prints change the silhouette in close-ups.
+Large/medium layers use true displacement on the dense sculpted vertices (~0.3 mm real
+per edge). Cycles adaptive subdivision on top is opt-in (`--adaptive`, capped at 2
+levels, 2 px dicing): at 5 levels / 1 px it froze the render PC on a macro view.
 All patterns are object-space and deterministic: nothing flickers between frames.
 
 ## Lighting rigs (`build_arthur.py --light`)

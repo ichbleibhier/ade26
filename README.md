@@ -22,7 +22,8 @@ summarized in [`docs/CREATIVE_BRIEF.md`](docs/CREATIVE_BRIEF.md).
 | 5. Sound, edit, 9:16 + 16:9 delivery | not started |
 
 Nothing past phase 1 starts until the owner explicitly approves the character.
-Live status: [`docs/CHARACTER_STATUS.md`](docs/CHARACTER_STATUS.md). Agents: read [`AGENTS.md`](AGENTS.md) first.
+Live status: [`docs/CHARACTER_STATUS.md`](docs/CHARACTER_STATUS.md). Agents: read [`AGENTS.md`](AGENTS.md) first;
+a new lead agent starts with [`docs/HANDOFF.md`](docs/HANDOFF.md).
 
 ## Repository layout
 
@@ -45,12 +46,13 @@ renders/arthur/           review renders; v1_rejected/ keeps the rejected first 
 ## Requirements
 
 * Blender **5.3.1** (Cycles; NVIDIA OptiX used when present). The scripts run headless.
+  Read the render-safety rules in `docs/HANDOFF.md` before rendering.
 * Python 3.12 with `numpy`, `scikit-image`, `pillow` (`pip install -r requirements.txt`).
 
 ## Rebuild Arthur from scratch
 
 ```bash
-# 1. sculpt the clay parts (about 5 min at full resolution; --res-scale 2.5 for a 40 s preview)
+# 1. sculpt the clay parts (about 11 min at full resolution on the RTX 3060 PC; --res-scale 2.5 for a quick preview)
 python tools/sculpt/arthur_sculpt.py
 # replacement faces for the expression library
 python tools/sculpt/arthur_sculpt.py --expression determined --parts head,hair
