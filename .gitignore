@@ -7,3 +7,11 @@ __pycache__/
 .DS_Store
 Thumbs.db
 desktop.ini
+/renders/.render.lock
+
+# CC0 downloads (re-fetch with tools/set/fetch_assets.py)
+/assets/external/**
+!/assets/external/LICENSES.md
+
+# owner-supplied third-party film/miniature stills: internal reference only, not committed
+/docs/reference/miniature_refs/

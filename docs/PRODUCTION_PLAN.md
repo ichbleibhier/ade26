@@ -26,11 +26,11 @@ Phase 1 deliverables (treatment section 12 of the owner's reconstruction brief):
 comparison sheet, turnaround, face sheet, material sheet, expression sheet, cinematic
 tests (bed edge, standing in apartment, holding a pebble, dumbbell curl), editable .blend.
 
-## Phase 2 — sets and props (blocked until the character is approved)
+## Phase 2 — sets and props (blocked until the character is approved; lane 2a started early on the owner's instruction, see `docs/SET_APARTMENT.md`)
 
 | Lane | Work | Model | Suggested owner |
 |---|---|---|---|
-| 2a Apartment | crooked walls, rain window, bed, floorboards, lamps, shelf, rug, calendar, poster | Sonnet builds; Opus approves layout and lighting | Codex / Claude |
+| 2a Apartment | crooked walls, rain window, bed, floorboards, lamps, shelf, rug, calendar, poster | Sonnet builds; Opus approves layout and lighting | **Claude (claimed 2026-12-13, branch `claude/apartment-set`, owner asked in chat; spec `docs/SET_APARTMENT.md`)** |
 | 2b Gym corner | bench, dumbbells, mirror in the same handmade world | Sonnet | Codex / Claude |
 | 2c Props | jars, iron pebbles (rigid bodies), bucket, tweezers, alarm clock | Sonnet | second Claude |
 | 2d Phone | real Element 26 UI from the ShowcaseE26 repo (Record Book), screen emission | Sonnet; verify every number shown | second Claude |

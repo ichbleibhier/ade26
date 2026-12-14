@@ -1,5 +1,8 @@
 # Bedside craftsmanship benchmark — status
 
+> **V3 in progress (2026-12-13):** the owner's V3 directive, everything tried so far, what worked
+> and failed, and the step-by-step plan for the next lead are in `docs/SET_V3_HANDOFF.md`.
+
 Owner's instruction (2026-12-13 critical review, `docs/SET_REVIEW_2026-12-13.md`): before any
 more full-room work, rebuild one hero corner (bedside table, alarm clock, lamp, mug, books,
 wallpaper, floorboards) to final-production quality, and review it on real renders with
