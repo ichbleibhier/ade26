@@ -1,0 +1,32 @@
+{
+ "_comment": "2D landmark points placed by eye on the approved reference crops (renders/arthur/refcrops/ref_*.png), in native crop pixels (x right, y down). R/L are Arthur's own right/left (image-left in a front view = R). Approximate (about +-2 px on the turnaround head, +-4 px on the close-up). Re-place them if the crops in tools/review/ref_crops.py change. Hand points are rough hand centres.",
+ "closeup": {
+  "size": [300, 610],
+  "points": {
+   "eye_R": [155, 115], "pupil_R": [170, 103], "eye_L": [215, 105], "pupil_L": [228, 97],
+   "nose_tip": [205, 150],
+   "mouth_corner_R": [188, 208], "mouth_centre": [215, 204], "mouth_corner_L": [243, 203],
+   "chin": [205, 263],
+   "ear_R_top": [55, 132], "ear_R_bottom": [85, 215], "ear_L_top": [258, 132], "ear_L_bottom": [270, 205],
+   "brow_R_outer": [118, 100], "brow_R_inner": [178, 64], "brow_L_inner": [190, 76], "brow_L_outer": [235, 60]
+  }
+ },
+ "front": {
+  "size": [200, 294],
+  "points": {
+   "eye_R": [99, 44], "pupil_R": [102, 40], "eye_L": [123, 44], "pupil_L": [124, 41],
+   "nose_tip": [112, 54],
+   "mouth_corner_R": [100, 72], "mouth_centre": [112, 74], "mouth_corner_L": [125, 72],
+   "chin": [109, 82],
+   "ear_R_top": [60, 50], "ear_R_bottom": [63, 71], "ear_L_top": [144, 50], "ear_L_bottom": [144, 72],
+   "brow_R_outer": [85, 34], "brow_R_inner": [108, 26], "brow_L_inner": [111, 27], "brow_L_outer": [127, 28]
+  }
+ },
+ "hands": {
+  "front": [[47, 195], [164, 195]],
+  "threeq": [[46, 193], [138, 190]],
+  "side": [[78, 190]],
+  "back": [[33, 195], [153, 192]],
+  "backq": [[52, 192]]
+ }
+}

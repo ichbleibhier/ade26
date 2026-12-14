@@ -7,3 +7,8 @@ __pycache__/
 .DS_Store
 Thumbs.db
 desktop.ini
+# Review-loop working renders (large; regenerate with the tools in docs/REVIEW_LOOP.md).
+# Only the latest round's numbered sheets are committed, with git add -f.
+/renders/arthur/lanes_*/
+/renders/arthur/review_*/
+/renders/arthur/head_preview_latest.png

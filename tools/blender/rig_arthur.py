@@ -46,7 +46,7 @@ PART_BONES = {
     "head": (["head"], 0.02),
     "hair": (["head"], 0.02),
     "body_skin": (["forearm.*", "hand.*", "finger.*", "thumb.*", "thigh.*", "shin.*"], 0.006),
-    "sweater": (["spine_01", "spine_02", "spine_03", "neck", "clavicle.*", "upper_arm.*", "forearm.*"], 0.025),
+    "sweater": (["spine_01", "spine_02", "spine_03", "neck", "clavicle.*", "upper_arm.*", "forearm.*"], 0.05),
     "shorts": (["hips", "spine_01", "thigh.*"], 0.03),
     "socks": (["shin.*", "foot.*"], 0.012),
     "boots": (["foot.*", "shin.*"], 0.01),
@@ -242,6 +242,27 @@ def capsule_weights(P, A, B, R, tau, top=3, chunk=200000):
     return W
 
 
+# Laplacian smoothing passes over the mesh graph: the hard top-3 cut in capsule_weights leaves
+# jumps between neighbouring vertices that tear into jagged cracks once the spine/shoulders move
+SMOOTH = {"sweater": 25, "shorts": 15, "body_skin": 4, "socks": 6, "boots": 6, "suspender": 10}
+
+
+def smooth_weights(W, me, iters):
+    ed = np.empty(len(me.edges) * 2, dtype=np.int64)
+    me.edges.foreach_get("vertices", ed)
+    ed = ed.reshape(-1, 2)
+    a = np.concatenate([ed[:, 0], ed[:, 1]])
+    b = np.concatenate([ed[:, 1], ed[:, 0]])
+    deg = np.bincount(a, minlength=len(W)).astype(np.float32)[:, None]
+    for _ in range(iters):
+        acc = np.zeros_like(W)
+        np.add.at(acc, a, W[b])
+        has = deg[:, 0] > 0
+        W = W.copy()
+        W[has] = 0.5 * W[has] + 0.5 * acc[has] / deg[has]
+    return W / W.sum(1, keepdims=True)
+
+
 def skin(obj, rig, part):
     pats, tau = PART_BONES[part]
     names = [n for n in _expand(pats) if n in rig.data.bones]
@@ -250,6 +271,8 @@ def skin(obj, rig, part):
     me.vertices.foreach_get("co", P)
     P = P.reshape(-1, 3)
     W = capsule_weights(P, *_bone_segments(rig, names), tau)
+    if SMOOTH.get(part):
+        W = smooth_weights(W, me, SMOOTH[part])
     for j, n in enumerate(names):
         idx = np.nonzero(W[:, j] > 1e-3)[0]
         if not len(idx):
@@ -316,7 +339,10 @@ def build_rig(L, root_obj, parts, extras, eyes, coll):
 
 
 def _pose_world(rig, bone, which="tail"):
-    pb = rig.pose.bones[bone]
+    rig.update_tag()
+    bpy.context.view_layer.update()
+    ev = rig.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    pb = ev.pose.bones[bone]
     return rig.matrix_world @ (pb.tail if which == "tail" else pb.head)
 
 
@@ -345,19 +371,19 @@ def solve_pole_angles(rig):
         for chain, prop, upper in (("forearm", "ik_arm", "upper_arm"), ("shin", "ik_leg", "thigh")):
             ik = pb[f"{chain}.{s}"].constraints["IK"]
             bpy.context.view_layer.update()
-            ref = _pose_world(rig, upper)          # elbow / knee at rest
+            ref = _pose_world(rig, f"{upper}.{s}")          # elbow / knee at rest
             pb["root"][prop] = 1.0
             best = None
             for deg in range(-180, 180, 5):
                 ik.pole_angle = math.radians(deg)
                 bpy.context.view_layer.update()
-                err = (_pose_world(rig, upper) - ref).length
+                err = (_pose_world(rig, f"{upper}.{s}") - ref).length
                 if best is None or err < best[0]:
                     best = (err, deg)
             for deg in np.arange(best[1] - 5, best[1] + 5, 0.25):
                 ik.pole_angle = math.radians(deg)
                 bpy.context.view_layer.update()
-                err = (_pose_world(rig, upper) - ref).length
+                err = (_pose_world(rig, f"{upper}.{s}") - ref).length
                 if err < best[0]:
                     best = (err, deg)
             ik.pole_angle = math.radians(best[1])
@@ -382,6 +408,7 @@ def test_rig(rig, meshes):
     rest = {o.name: coords(o) for o in meshes}
     # 1. IK on at rest must not move anything
     pb["root"]["ik_arm"] = pb["root"]["ik_leg"] = 1.0
+    rig.update_tag()
     bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
     for o in meshes:
@@ -399,14 +426,20 @@ def test_rig(rig, meshes):
     # 3. curling closes the fist (tips move toward the palm)
     for s in SIDES:
         tip0 = _pose_world(rig, f"index_3.{s}")
-        pb[f"hand.{s}"]["curl_index"] = 1.0
+        pb[f"hand.{s}"]["curl_index"] = 0.3     # partial curl: the tip still moves along the palm normal
         bpy.context.view_layer.update()
         tip1 = _pose_world(rig, f"index_3.{s}")
         pb[f"hand.{s}"]["curl_index"] = 0.0
-        if (tip1 - tip0).length < 0.03:
+        back = (rig.matrix_world.to_3x3() @ pb[f"hand.{s}"].bone.matrix_local.to_3x3()).col[2]
+        print(f"RIG curl_index.{s}: tip moves {(tip1 - tip0).length:.3f} BU, along back-of-hand normal {(tip1 - tip0).dot(back):.3f}")
+        if (tip1 - tip0).dot(back) > -0.01:
+            fails.append(f"curl_index.{s} does not close toward the palm")
+        if (tip1 - tip0).length < 0.02:
             fails.append(f"curl_index.{s} barely moves the tip ({(tip1 - tip0).length:.3f})")
     bpy.context.view_layer.update()
-    print("rig test:", "PASS" if not fails else "FAIL", *fails, sep="\n  ")
+    print("rig test:", "PASS" if not fails else "FAIL")
+    for f in fails:
+        print("RIG fail:", f)
     return fails
 
 
@@ -415,6 +448,7 @@ def reset_pose(rig):
     for b in rig.pose.bones:
         b.location = (0, 0, 0)
         b.rotation_euler = (0, 0, 0)
+        b.rotation_quaternion = (1, 0, 0, 0)
         b.scale = (1, 1, 1)
     for s in SIDES:
         for fn in FINGERS + ("thumb",):

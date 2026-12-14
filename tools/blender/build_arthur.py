@@ -23,7 +23,14 @@ Options:
   --faces            also load every sculpted expression face (head + hair) for the
                      replacement-face swap (head bone property "face"); implies --rig
   --pose NAME        pose for the cinematic tests (see poses.py); implies --rig
+  --pose-check N,..  pose without props/camera/render and print deformation numbers; implies --rig
   --save             save assets/blender/arthur_character.blend (packed, editable)
+  --light refmatch   (validation) approximate the reference sheet's lighting: dark warm backdrop
+  --clay             (validation) one neutral matte clay material everywhere, no displacement
+  --alpha            (validation) transparent film, backdrop invisible to the camera
+  --idmask           (validation) flat emission colour per part, for exact garment masks
+  --landmarks        (validation) write <view>_lm.json with projected 3D landmarks per view
+  views "match_*"    (validation) cameras fitted to the reference crops; group "match"
 """
 import json
 import math
@@ -39,11 +46,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import clay_materials as CM  # noqa: E402
 import rig_arthur as RIG  # noqa: E402
+import validation_extras as VE  # noqa: E402  (validation lane: clay/idmask/refmatch light/matched cameras)
 
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 MESH_DIR = os.path.join(ROOT, "assets", "meshes", "arthur")
 BLEND_OUT = os.path.join(ROOT, "assets", "blender", "arthur_character.blend")
-HEAD_OFFSET = (0.0, -0.032, -0.012)   # keep in sync with tools/sculpt/arthur_sculpt.py
+HEAD_OFFSET = (0.0, -0.048, -0.012)   # keep in sync with tools/sculpt/arthur_sculpt.py
 
 EXPR_NAME = ["neutral"]
 PARTS = (("head", "skin"), ("hair", "hair"), ("body_skin", "skin"), ("sweater", "sweater"),
@@ -54,11 +62,12 @@ def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     a = {"render": "", "light": "technical", "expr": "neutral", "samples": 192, "res_pct": 100,
          "disp": True, "adaptive": False, "dice": 2.0, "max_subdiv": 2, "out": "arthur/v2", "save": False,
-         "rig": False, "faces": False, "pose": ""}
+         "rig": False, "faces": False, "pose": "", "pose-check": "",
+         "clay": False, "alpha": False, "idmask": False, "landmarks": False}
     i = 0
     while i < len(argv):
         k = argv[i]
-        if k in ("--render", "--light", "--expr", "--out", "--pose"):
+        if k in ("--render", "--light", "--expr", "--out", "--pose", "--pose-check"):
             a[k[2:]] = argv[i + 1]; i += 1
         elif k == "--samples":
             a["samples"] = int(argv[i + 1]); i += 1
@@ -78,6 +87,8 @@ def parse_args():
             a["rig"] = True
         elif k == "--faces":
             a["faces"] = a["rig"] = True
+        elif k in ("--clay", "--alpha", "--idmask", "--landmarks"):
+            a[k[2:]] = True
         i += 1
     return a
 
@@ -184,10 +195,10 @@ def add_suspenders(L, bvh, mats, coll, root, disp):
         pts, nrms = [], []
         for q in path:
             loc, nrm, _, _ = bvh.find_nearest(Vector(q))
-            pts.append(loc + nrm * 0.0042)
+            pts.append(loc + nrm * 0.0078)   # iter2: clear the knit displacement (iter1 sank)
             nrms.append(nrm)
         verts, faces = [], []
-        half = 0.017
+        half = 0.022                         # iter2: wide straps like the reference
         for i, (p, n) in enumerate(zip(pts, nrms)):
             t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
             sv = n.cross(t).normalized()
@@ -199,7 +210,7 @@ def add_suspenders(L, bvh, mats, coll, root, disp):
                 faces += [(a, a + 1, a + 4, a + 3), (a + 1, a + 2, a + 5, a + 4)]
         o = mesh_obj(f"Arthur_suspender_{side}", verts, faces, mats["suspender"], coll, root)
         sol = o.modifiers.new("thickness", "SOLIDIFY")
-        sol.thickness = 0.0055
+        sol.thickness = 0.0065
         sol.offset = -0.2
         sub = o.modifiers.new("round", "SUBSURF")
         sub.levels = 1
@@ -384,6 +395,24 @@ VIEWS = {
     "mat_boots": dict(rot=-30, loc=(-0.35, -0.95, 0.3), target=(-0.08, -0.04, 0.08), lens=120, res=(1200, 1000),
                       fstop=1.6, focus=(-0.1, -0.1, 0.08)),
 }
+def _match(rot, w, bbox, lens=85, hc=0.55):
+    """Camera fitted to a reference crop (renders/arthur/refcrops/ref_*.png, 294 px tall): the
+    render uses the crop's aspect ratio and the figure's projected bounding box is placed where
+    the reference figure mask's bounding box sits in the crop (tools/review/ref_masks.py)."""
+    y0, y1, cx = bbox
+    return dict(rot=rot, lens=lens, hc=hc, res=(w * 5, 294 * 5),
+                fit=dict(top=y0 / 294.0, bottom=y1 / 294.0, uc=cx / float(w)))
+
+
+VIEWS.update({
+    "match_front": _match(0, 200, (7, 293, 101.0)),
+    "match_threeq": _match(35, 168, (4, 293, 79.5)),
+    "match_side": _match(90, 125, (5, 293, 62.5)),
+    "match_back": _match(180, 187, (7, 289, 92.5)),
+    "match_backq": _match(215, 133, (8, 293, 59.0)),
+    # head close-up fitted to the landmark points in docs/reference/ref_landmarks.json
+    "match_closeup": dict(rot=20, lens=85, hc=0.80, res=(750, 1525), fit_pts="closeup"),
+})
 GROUPS = {
     "turnaround": ["turn_front", "turn_threeq", "turn_side", "turn_backq", "turn_back"],
     "face": ["face_front", "face_threeq", "face_side", "eye", "nose", "mouth", "ear", "hair"],
@@ -391,6 +420,9 @@ GROUPS = {
                  "mat_shorts", "mat_socks", "mat_boots"],
 }
 GROUPS["all"] = GROUPS["turnaround"] + GROUPS["face"] + GROUPS["material"]
+GROUPS["match"] = ["match_front", "match_threeq", "match_side", "match_back", "match_backq", "match_closeup"]
+
+OPTS = {}   # validation flags for render_view (set in main)
 
 
 def setup_render(samples, res_pct, dice=2.0, max_subdiv=2):
@@ -435,17 +467,39 @@ def render_view(name, root, cam_coll, out_dir, light):
             v[k] = tuple(Vector(v[k]) + off)
     root.rotation_euler = (0, 0, math.radians(v["rot"]))
     bpy.context.view_layer.update()
-    cam = camera(f"Cam_{name}", v["loc"], v["target"], v["lens"], cam_coll, v.get("fstop"), v.get("focus"))
     sc = bpy.context.scene
+    if "fit" in v or "fit_pts" in v:
+        cam = camera(f"Cam_{name}", (0, -2.5, v["hc"]), (0, 0, v["hc"]), v["lens"], cam_coll)
+        if "fit" in v:
+            f = v["fit"]
+            VE.fit_camera(cam.data, cam, VE.arthur_meshes(), v["res"], v["lens"], v["hc"],
+                          f["top"], f["bottom"], f["uc"])
+        else:
+            ref = json.load(open(os.path.join(ROOT, "docs", "reference", "ref_landmarks.json")))[v["fit_pts"]]
+            W, H = ref["size"]
+            names = [n for n in ("eye_R", "eye_L", "nose_tip", "ear_R_top", "ear_L_top")
+                     if n in VE.LM3D and n in ref["points"]]
+            pts = [root.matrix_world @ VE.LM3D[n] for n in names]
+            VE.fit_camera_pts(cam.data, cam, pts, [(ref["points"][n][0] / W, ref["points"][n][1] / H)
+                                                   for n in names], v["res"], v["lens"], v["hc"])
+    else:
+        cam = camera(f"Cam_{name}", v["loc"], v["target"], v["lens"], cam_coll, v.get("fstop"), v.get("focus"))
     sc.camera = cam
     sc.render.resolution_x, sc.render.resolution_y = v["res"]
+    sc.view_settings.view_transform = "AgX"
     sc.view_settings.look = "AgX - Base Contrast" if light == "technical" else "AgX - Medium High Contrast"
     sc.view_settings.exposure = -0.8 if light == "technical" else 0.0
     os.makedirs(out_dir, exist_ok=True)
     fname = f"expr_{EXPR_NAME[0]}" if name == "expr" else name
     sc.render.filepath = os.path.join(out_dir, f"{fname}.png")
+    if OPTS.get("idmask"):
+        sc.view_settings.view_transform = "Standard"
+        sc.view_settings.look = "None"
+        sc.view_settings.exposure = 0.0
     bpy.ops.render.render(write_still=True)
     print("rendered", sc.render.filepath, flush=True)
+    if OPTS.get("landmarks"):
+        VE.dump_landmarks(sc, cam, root, os.path.join(out_dir, f"{fname}_lm.json"), v["res"])
 
 
 # ---------------------------------------------------------------- build
@@ -474,7 +528,10 @@ def build(expr="neutral", light="technical", disp=True, rig=False, faces=False):
         objs[name] = import_part(os.path.join(d, f"{name}.ply"), name, mats[mat], ch, root, disp)
     eyes = add_eyes(L, mats["eye"], ch, root)
     straps = add_suspenders(L, bvh_of([objs["sweater"], objs["shorts"]]), mats, ch, root, disp)
-    (light_technical if light == "technical" else light_cinematic)(setc, mats)
+    if light == "refmatch":
+        VE.light_refmatch(sys.modules[__name__], setc, mats)
+    else:
+        (light_technical if light == "technical" else light_cinematic)(setc, mats)
     if rig:
         bpy.context.view_layer.update()
         face_objs = {expr: [objs["head"], objs["hair"]]}
@@ -504,10 +561,28 @@ def main():
     a = parse_args()
     EXPR_NAME[0] = a["expr"]
     ADAPTIVE[0] = a["adaptive"]
-    if a["pose"]:
+    if a["pose"] or a["pose-check"]:
         a["rig"] = True
     root, camc, rig = build(a["expr"], a["light"], a["disp"], a["rig"], a["faces"])
+    if a["pose-check"]:
+        import poses
+        ok = poses.check_all(a["pose-check"].split(","), rig)
+        print("pose check:", "PASS" if ok else "FAIL")
+        return
     setup_render(a["samples"], a["res_pct"], a["dice"], a["max_subdiv"])
+    OPTS.update(idmask=a["idmask"], landmarks=a["landmarks"])
+    if a["landmarks"] or any(n.startswith("match_closeup") for n in a["render"].split(",")) or "match" in a["render"]:
+        with open(os.path.join(MESH_DIR, "landmarks.json")) as fh:
+            VE.landmarks3d(json.load(fh), bvh_of)
+    if a["clay"]:
+        VE.apply_clay()
+    if a["alpha"] or a["idmask"]:
+        bpy.context.scene.render.film_transparent = True
+        VE.hide_backdrop_from_camera()
+    if a["idmask"]:
+        VE.apply_idmask()
+        a["samples"] = 4
+        bpy.context.scene.cycles.samples = 4
     if a["pose"]:
         import poses
         poses.apply(a["pose"], rig, root, camc, CM, sys.modules[__name__])

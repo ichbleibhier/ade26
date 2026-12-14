@@ -13,14 +13,17 @@ hard decision, and small steps stay inline.
 
 | Lane | Work | Files | Model | Owner |
 |---|---|---|---|---|
-| 0 Lead | art direction, likeness calls against the reference, briefs, owner reports | `docs/` | Opus | Claude (lead) |
-| 1a Sculpt | shape fixes for the open items (decided by the lead) | `tools/sculpt/` | Opus decides, Sonnet runs re-sculpts and preview renders | Claude (lead) |
-| 1b Look-dev | layered clay materials, lighting rigs | `tools/blender/clay_materials.py`, `build_arthur.py` | Opus judges; Sonnet runs parameter sweeps | Claude (lead) |
-| 1c Expressions | sculpt 9 replacement faces, render the expression sheet | `arthur_sculpt.py` `EXPRESSIONS` | Sonnet runs the batch; Opus reviews the acting read | open |
-| 1d Rig | make `--rig` pass its self-test, tune the 4 test poses | `tools/blender/rig_arthur.py`, `poses.py` | Sonnet; Opus only for deformation-quality calls | open |
-| 1e Review (likeness) | independent comparison of renders vs the reference image | `docs/reviews/` | Opus (fresh context, no access to code) | reviewer agents |
-| 1f Review (technical) | artifacts, missing files, sheet completeness, flicker, render logs | `docs/reviews/` | Sonnet | reviewer agents |
-| 1g Sheets + delivery | `compare.py`, `make_sheets.py`, `comparison_sheet.py`, packed `.blend` | `tools/review/` | Sonnet (Haiku for file checks) | open |
+| 0 Lead | art direction, likeness calls, head and hair sculpt, briefs, owner reports, commits | `docs/`, `parts_head.py`, head constants in `arthur_dims.py`, review tools | Opus | lead |
+| 1a Clothing | sweater, collar, shorts, suspenders, arm cones, joint positions; runs the final full-res `body_skin` | `arthur_sculpt.py` (clothing functions), `SHOULDER/ELBOW/WRIST` in `arthur_dims.py` | Sonnet | lane agent |
+| 1b Hands | hand shape (sculpted into `body_skin`) | `tools/sculpt/parts_hands.py` | Sonnet | lane agent |
+| 1c Boots | boots and socks | `tools/sculpt/parts_boots.py` | Sonnet | lane agent |
+| 1d Rig | rig, skinning, rest pose, test poses, posed review sheets | `rig_arthur.py`, `poses.py`, `tools/review/pose_compare.py` | Sonnet; Opus only for deformation-quality calls | lane agent |
+| 1e Judge | independent likeness review of the rendered sheets vs the reference, 36 rows, exact changes | `docs/reviews/review_rN.md` | Opus (images only, never code) | reviewer agent |
+| 1f Look-dev | layered clay materials, lighting (after geometry passes) | `clay_materials.py`, `build_arthur.py` | Opus judges; Sonnet runs sweeps | open |
+| 1g Expressions | 9 replacement faces, expression sheet | `EXPRESSIONS` in the sculpt | Sonnet runs; Opus reviews the acting | open |
+| 1h Sheets + delivery | comparison sheet, turnaround, packed `.blend` | `tools/review/` | Sonnet (Haiku for file checks) | open |
+
+How the lanes, the judge and the lead work together each round: `docs/REVIEW_LOOP.md`.
 
 Phase 1 deliverables (treatment section 12 of the owner's reconstruction brief):
 comparison sheet, turnaround, face sheet, material sheet, expression sheet, cinematic

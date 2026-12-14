@@ -199,14 +199,16 @@ def knit_height(g, co, stitch_w, row_h, radius=0.17):
     lumps = g.noise(co, 60.0, 3.0)
     bobbles = g.math("SUBTRACT", 1.0, g.smooth(0.0, 0.55, g.voronoi(co, 95.0, feature="SMOOTH_F1")))
     # uneven yarn: each loop pressed in by hand to its own height, plus fuzzy coarse grain
-    loop_h = g.voronoi(co, 140.0, out="Color")
+    loop_h = g.voronoi(co, 70.0, out="Color")
     sepc = g.node("ShaderNodeSeparateColor")
     g.link(loop_h, sepc.inputs["Color"])
-    loops = g.mul(g.math("SUBTRACT", 1.0, g.smooth(0.0, 0.6, g.voronoi(co, 140.0, feature="SMOOTH_F1"))),
+    loops = g.mul(g.math("SUBTRACT", 1.0, g.smooth(0.0, 0.6, g.voronoi(co, 70.0, feature="SMOOTH_F1"))),
                   g.remap(sepc.outputs[0], 0.0, 1.0, 0.3, 1.0))
     coarse = g.noise(co, 180.0, 4.0, 0.7)
-    return g.add(g.mul(stitch, g.mul(strength, 0.35)), g.mul(bobbles, 0.8), g.mul(lumps, 0.9),
-                 g.mul(loops, 0.9), g.mul(coarse, 0.45), g.mul(g.noise(co, 25.0, 3.0), 0.6))
+    # iter2: the stitch rows must read first (iter1 read as popcorn/terry towel), then
+    # uneven hand-pressed yarn, then a little grain
+    return g.add(g.mul(stitch, g.mul(strength, 1.1)), g.mul(bobbles, 0.2), g.mul(lumps, 0.55),
+                 g.mul(loops, 0.3), g.mul(coarse, 0.18), g.mul(g.noise(co, 25.0, 3.0), 0.35))
 
 
 def twill_height(g, co, scale):
@@ -320,7 +322,7 @@ def make_clay(name, base, *,
                                                     scale=0.02).outputs[0]).outputs[0], 38.0)
         rag = g.remap(g.noise(co, 90.0, 3.0), 0.3, 0.7, 0.05, 0.2)
         blot = g.math("SUBTRACT", 1.0, g.smooth(g.mul(rag, 0.6), rag, bl))
-        where = g.smooth(0.42, 0.6, g.noise(co, 6.0, 2.0))
+        where = g.smooth(0.36, 0.56, g.noise(co, 6.0, 2.0))
         color = g.mix(g.math("MULTIPLY", g.mul(blot, where), 0.9, clamp=True), color, grime_blotch)
     if grime_col is not None:
         ao = g.node("ShaderNodeAmbientOcclusion")
@@ -433,20 +435,20 @@ def make_backdrop(name, dark):
 
 # ------------------------------------------------------------------ palette (sampled from reference)
 PALETTE = {
-    "skin": srgb(160, 112, 76),
-    "skin_red": srgb(150, 76, 50),       # earthy terracotta (nose; ears and lips at partial mask)
-    "skin_flush": srgb(150, 92, 64),
+    "skin": srgb(148, 113, 86),          # iter2: greyer tan (iter1 read pink/peach)
+    "skin_red": srgb(126, 76, 58),       # muted earthy terracotta (nose; ears/lips at partial mask)
+    "skin_flush": srgb(138, 96, 74),
     "scalp": srgb(96, 70, 52),
     "speck": srgb(74, 52, 40),
     "skin_grime": srgb(96, 70, 52),
-    "mustard": srgb(150, 96, 18),
+    "mustard": srgb(136, 96, 34),        # iter2: duller, browner mustard
     "sweater_grime": srgb(84, 60, 30),
     "shorts": srgb(50, 34, 24),
     "shorts_light": srgb(118, 102, 88),
     "suspender": srgb(40, 34, 30),
     "boot": srgb(30, 20, 14),            # near-black brown, darker than the shorts
-    "boot_wear": srgb(84, 66, 50),
-    "mud": srgb(84, 66, 48),
+    "boot_wear": srgb(70, 52, 38),
+    "mud": srgb(62, 48, 36),
     "sock": srgb(132, 118, 96),
     "hair": srgb(62, 38, 24),
     "hair_tip": srgb(104, 80, 62),
@@ -458,8 +460,8 @@ def build_all():
     P = PALETTE
     m = {}
     m["skin"] = make_clay(
-        "clay_skin", P["skin"], mottle=0.14, speck_col=P["speck"], speck_amt=0.75, speck_scale=150,
-        speck_cover=0.55, grime_col=P["skin_grime"], grime_amt=0.55, dust_amt=0.06, stain_col=srgb(118, 82, 58), stain_amt=0.4,
+        "clay_skin", P["skin"], mottle=0.16, speck_col=P["speck"], speck_amt=0.85, speck_scale=120,
+        speck_cover=0.8, grime_col=P["skin_grime"], grime_amt=0.55, dust_amt=0.06, stain_col=srgb(118, 82, 58), stain_amt=0.4,
         rough=(0.66, 0.86), sss=0.1, sheen=0.0, prints=0.7, print_density=0.5, dent=0.9, dent_scale=13,
         streaks=0.7, disp_mm=1.4, pits=0.7, smudge=0.45,
         masks=[("R", P["skin_red"], 0.0), ("G", P["scalp"], 0.05), ("B", P["skin_flush"], 0.0)])
@@ -473,7 +475,7 @@ def build_all():
         speck_scale=140, speck_cover=0.6, speck_size=(0.08, 0.2), grime_col=P["sweater_grime"], grime_amt=0.85, dust_amt=0.2,
         rough=(0.8, 0.96), sss=0.05, prints=0.35, dent=0.9, dent_scale=9, streaks=0.25, smudge=0.5,
         pattern=lambda g, co: knit_height(g, co, 2 * math.pi * 0.17 / 56, 0.014),
-        pattern_amt=0.55, pattern_disp=True, disp_mm=2.2, bump_strength=0.9, sheen=0.1, seed=3.1,
+        pattern_amt=0.6, pattern_disp=True, disp_mm=1.7, bump_strength=0.8, sheen=0.1, seed=3.1,
         stain_col=srgb(58, 38, 16), stain_amt=0.85, grime_blotch=srgb(46, 32, 18))
     m["shorts"] = make_clay(
         "clay_shorts_wool", P["shorts"], mottle=0.22, speck_col=P["shorts_light"], speck_amt=0.28,
@@ -489,8 +491,8 @@ def build_all():
         pattern=lambda g, co: g.mul(scratches(g, co, 30.0), 0.8), disp_mm=0.35, seed=1.3,
         edge_wear=(srgb(92, 78, 66), 0.7))
     m["boots"] = make_clay(
-        "clay_boot_leather", P["boot"], mottle=0.26, speck_col=P["mud"], speck_amt=0.35, speck_scale=110,
-        speck_cover=0.4, grime_col=srgb(18, 13, 10), grime_amt=0.6, dust_amt=0.05, rough=(0.6, 0.84), stain_col=srgb(16, 11, 8),
+        "clay_boot_leather", P["boot"], mottle=0.22, speck_col=P["mud"], speck_amt=0.25, speck_scale=110,
+        speck_cover=0.35, grime_col=srgb(18, 13, 10), grime_amt=0.6, dust_amt=0.0, rough=(0.6, 0.84), stain_col=srgb(16, 11, 8),
         spec=0.25, sss=0.02, prints=0.35, dent=0.8, dent_scale=14, streaks=0.4,
         pattern=leather_height, pattern_amt=0.55, disp_mm=1.0, bump_strength=0.6,
         masks=[("R", srgb(24, 18, 14), 0.15), ("G", P["boot_wear"], 0.1)], seed=5.5,

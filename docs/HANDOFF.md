@@ -4,19 +4,38 @@ Start here if you are taking over as lead. Read in this order: this file, `AGENT
 `docs/CHARACTER_STATUS.md`, `docs/PRODUCTION_PLAN.md`, `docs/ARTHUR_REFERENCE_ANALYSIS.md`,
 `docs/LOOKDEV.md`, then look at `docs/reference/page01_img0.png` (the authoritative design).
 
-Last updated: 2026-12-13 by Claude (Opus), branch `claude/arthur-v2-iteration`.
+Last updated: 2026-12-14 by Claude (Opus), branch `claude/arthur-v2-iteration`.
+
+## 0. Read this first: how the work is done now
+
+Arthur is iterated in **review rounds** run by a lead (Opus) with Sonnet lanes and an
+independent Opus judge that sees only images. The full method, commands, round
+checklist, judge brief template and every pitfall hit so far are in
+**`docs/REVIEW_LOOP.md`**. Lane rules: `docs/reviews/LANE_RULES.md`. Judge brief:
+`docs/reviews/HEAD_REVIEW_BRIEF.md`. Latest verdict: `docs/reviews/review_r7.md`.
+
+Your first round: read `review_r7.md`, split its REJECT rows by file owner (table in
+`REVIEW_LOOP.md` section 2), spawn the lanes (Sonnet) and a fresh judge (Opus, give it
+the brief file and the reference, never code), fix, render `review_r8`, judge, repeat.
+Subagents from the previous session do not carry over: start new ones with the brief
+files above; `review_r7.md` gives them everything they need.
 
 ## 1. Where things stand
 
 * **Phase 1 (Arthur) is in progress and NOT approved.** Nothing in phase 2+ (sets,
   animation, shots) may start until the owner approves the character in chat. Record the
   approval in `docs/CHARACTER_STATUS.md`.
-* The v1 model was rejected. v2 is mid-iteration. See the status table in
-  `docs/CHARACTER_STATUS.md` for each item, including what is untested.
+* After 7 judge rounds: 16 of 22 head rows and 7 of 14 body rows approved. What is left,
+  in priority order, is in `docs/CHARACTER_STATUS.md` ("Still rejected").
 * The owner's rules: no made-up accuracy percentages; nothing is "finished" without
   side-by-side renders against the reference; work on `claude/<topic>` (or
   `<agent>/<topic>`) branches; update `CHARACTER_STATUS.md` in the same commit as the work;
-  **ask the owner before pushing**.
+  **ask the owner before pushing**. The owner wants the model "very premium" and
+  "absolutely perfect" against the reference, cleaned up every iteration (no jaggies,
+  crumbs, gaps), and judged by an independent reviewer that says exactly what to change.
+* Worktree: on the render PC this branch is checked out at `Downloads\ade26_arthur`
+  (a git worktree). `Downloads\ade26` is on `claude/apartment-set`, owned by another
+  session: do not touch it.
 
 ## 2. Render machine
 
@@ -56,56 +75,58 @@ Rules since then:
 ```bash
 BLENDER="$USERPROFILE/Blender/blender-5.3.1-windows-x64/blender.exe"
 
-# sculpt (pure Python, ~11 min for all parts on this PC; one part: --parts boots)
-python tools/sculpt/arthur_sculpt.py
-python tools/sculpt/arthur_sculpt.py --parts head,hair,body_skin,boots
-python tools/sculpt/arthur_sculpt.py --expression determined --parts head,hair
+# sculpt (pure Python). Parts: head hair body_skin sweater shorts socks boots suspenders.
+# Iterate at --res-scale 1.3 (faster), final at full resolution (no flag).
+python -u tools/sculpt/arthur_sculpt.py --parts head,hair --res-scale 1.3
+python -u tools/sculpt/arthur_sculpt.py --parts head,hair
+python -u tools/sculpt/arthur_sculpt.py --expression determined --parts head,hair
+# every sculpt runs tools/sculpt/mesh_clean.py (crumb removal + Taubin smoothing); --no-clean skips it
 
-# render (technical light by default; --light cinematic for mood)
+# the review set (Workbench clay, takes the machine-wide render lock)
+S=renders/arthur/review_r8
+python tools/review/head_compare.py $S && python tools/review/head_sheets.py $S \
+  && python tools/review/defect_check.py $S && python tools/review/body_compare.py $S \
+  && python tools/review/pose_compare.py $S
+
+# quick Workbench preview of any parts
+python tools/review/clay_preview.py OUT_PREFIX "0,0,0.5" 2.9 85 1400 \
+  C:/abs/path/assets/meshes/arthur/head.ply@0.8,0.7,0.6 --views front,side
+
+# Cycles look-dev renders (materials; not used in the geometry loop yet)
 "$BLENDER" -b --factory-startup -P tools/blender/build_arthur.py -- --render turnaround --res-pct 50 --samples 48 --no-disp
-"$BLENDER" -b --factory-startup -P tools/blender/build_arthur.py -- --render turnaround,face,material
-
-# rig self-test, test poses, packed editable .blend
-"$BLENDER" -b --factory-startup -P tools/blender/build_arthur.py -- --rig
-"$BLENDER" -b --factory-startup -P tools/blender/build_arthur.py -- --light cinematic --pose bed_edge --render pose_bed_edge
-"$BLENDER" -b --factory-startup -P tools/blender/build_arthur.py -- --faces --save
-
-# compare with the reference (per-view crops are in renders/arthur/refcrops/)
-python tools/review/compare.py renders/arthur/refcrops/ref_front.png renders/arthur/v2/turn_front.png out.png --guides
-python tools/review/make_sheets.py renders/arthur/v2 renders/arthur/v2/sheets
 ```
 
-Sculpt timings on this PC (full resolution): head 3.5 min, hair 3.3, body+hands 2.5,
-sweater 1, shorts/socks/boots under 1 each.
+Full-resolution sculpt times on this PC: head ~12.5 min, hair ~4, body_skin ~2.5,
+sweater ~1, the rest under 1 each.
 
-## 4. What changed on `claude/arthur-v2-iteration` and its test state
+## 4. Code map (what lives where)
 
-| Change | Files | State |
-|---|---|---|
-| Full-resolution re-sculpt of every part with the **original** script (the committed meshes had been a mix of preview and full) | `assets/meshes/arthur/*.ply` | done, committed as the baseline. Not yet rendered. |
-| Per-view reference crops (front, three-quarter, side, back, rear three-quarter, close-up) | `tools/review/ref_crops.py`, `renders/arthur/refcrops/` | done |
-| Adaptive subdivision: opt-in flag with safe caps (see Render safety) | `build_arthur.py` | done; adaptive itself not yet tested on this GPU |
-| Open item fixes in the sculpt: pressed grooves between fingers, thinner (r 2.9–4.3 mm vs 4.2–6.6) and more splayed hair, 112 strands, finer hair grid, heavier/thicker lids on every expression, chunkier boots (thicker sole, bigger toe, wider shaft) | `arthur_sculpt.py` | **written, not yet sculpted or rendered.** Re-sculpt `head,hair,body_skin,boots`, then render and compare. |
-| Material fixes: earthy terracotta nose, near-black boots, lumpier knit (per-loop heights, coarse yarn grain, more displacement) with grime blotches | `clay_materials.py` | **written, not yet rendered** |
-| Finger joint positions exported for the rig | `arthur_sculpt.py` (`landmarks.json` → `hands`) | written; appears in landmarks after the next sculpt |
-| Rig rewrite: finger bones from the sculpt's joints, capsule-distance weights in numpy, IK with auto-solved pole angles (off by default), curl drivers, eye aim, replacement-face swap by `head["face"]`, self-test, Blender 5 stepped-key helper | `rig_arthur.py`, `build_arthur.py --rig/--faces` | **written, never run** |
-| Cinematic test poses + stand-in blocking props (bed block, floor, wall, pebble, dumbbell) | `tools/blender/poses.py`, `--pose` | **written, never run**; pose angles will need tuning by eye |
+| File | What |
+|---|---|
+| `tools/sculpt/arthur_sculpt.py` | entry point; body, sweater, shorts, suspenders, socks; meshing; landmarks.json |
+| `tools/sculpt/arthur_dims.py` | shared dimensions: joints (SHOULDER/ELBOW/WRIST), eyes, `HEAD_OFFSET`, `HEAD_SCALE` 0.87, `HEAD_PIVOT`, `HEAD_LIFT`, `head_to_world()` / `world_to_offset()` |
+| `tools/sculpt/parts_head.py` | head, face, lids, mouth (`MOUTH_Z`, `CORNER_LIFT`), ears, brows, hair strands |
+| `tools/sculpt/parts_hands.py` | hands (sculpted into body_skin) |
+| `tools/sculpt/parts_boots.py` | boots, socks |
+| `tools/sculpt/sdf.py`, `mesh_clean.py` | SDF primitives and smooth booleans; post-mesh cleanup |
+| `tools/review/*` | review sheets (section 3), `ref_masks.py`, `validate.py`, `side_by_side.py` |
+| `tools/render_lock.py`, `tools/blender/safe_render.py` | one-render-at-a-time lock; GPU/RAM watchdog for Cycles |
+| `tools/blender/rig_arthur.py`, `poses.py` | rig (capsule weights + smoothing), "rest" and test poses |
+| `tools/blender/build_arthur.py`, `clay_materials.py` | Cycles assembly, materials, lights, cameras |
+| `docs/reference/ref_landmarks.json` | reference landmarks on the front crop (±2 px) |
 
 ## 5. Next steps, in order
 
-1. Re-sculpt the changed parts: `--parts head,hair,body_skin,boots` (~10 min).
-2. Preview turnaround + face at half resolution, compare every view with
-   `compare.py` against `renders/arthur/refcrops/`. Fix and repeat. Open items from the
-   owner: finger separation, lumpier grimy knit, darker chunkier boots, thinner more
-   splayed hair, heavier lids, terracotta nose.
-3. Independent reviews (see the lane table): give reviewers the real reference image and
-   the real renders, never code descriptions. Store their reports in `docs/reviews/`.
-4. Sculpt the 8 non-neutral expressions (`--expression NAME --parts head,hair`, ~7 min
-   each) and render the expression sheet with `--expr NAME --render expr`.
-5. Run `--rig`, fix until the self-test passes, then the four `--pose` tests.
-6. Deliverables: comparison sheet (`tools/review/comparison_sheet.py`), turnaround, face
-   sheet, material sheet, expression sheet, cinematic tests, rig test, packed `.blend`.
-7. Present to the owner with side-by-sides and an honest limitations list. Wait for
+1. Run review round 8 on `review_r7.md`'s top 5 (see `CHARACTER_STATUS.md`). Keep going
+   until the judge approves every row; the owner asked for this loop explicitly.
+2. Run the rig self-test (`build_arthur.py --rig`) and fix the skinning faults the judge
+   listed for the posed sheets.
+3. Then materials: judge `clay_materials.py` on Cycles renders (one render at a time,
+   preview settings first), then the 8 non-neutral expressions.
+4. Deliverables: comparison sheet, turnaround, face, material, expression sheets,
+   cinematic tests, packed `.blend`. Fix the two `build_arthur.py` gaps in
+   `CHARACTER_STATUS.md` first (suspenders source, face cameras ignoring the head scale).
+5. Present to the owner with side-by-sides and an honest limitations list. Wait for
    approval before any phase 2 work.
 
 ## 6. Cost policy: lanes and models

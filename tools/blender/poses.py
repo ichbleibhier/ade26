@@ -150,17 +150,24 @@ def _grip_point(rig, side):
     return palm.lerp(mid, 0.5)
 
 
+def _fist_point(rig, side):
+    """World point inside a closed fist (the bar of a dumbbell sits here): on the palm-side of
+    the knuckle line, in hand-bone local coordinates (Y along the hand, -Z toward the palm)."""
+    hb = rig.pose.bones[f"hand.{side}"]
+    return rig.matrix_world @ (hb.matrix @ Vector((0, 0.85 * hb.length, -0.03)))
+
+
 # ------------------------------------------------------------------ poses
 def pose_bed_edge(rig):
     """Sitting on the edge of the bed, slumped, hands on his knees, looking down."""
-    move(rig, "hips", (0, 0.04, -0.205))
+    move(rig, "hips", (0, 0.04, -0.18))
     for s, sg in (("L", 1), ("R", -1)):
         rot(rig, f"thigh.{s}", X, -84)
         rot(rig, f"thigh.{s}", Z, 7 * sg)
         rot(rig, f"shin.{s}", X, 88)
         rot(rig, f"foot.{s}", X, -6)
         rot(rig, f"upper_arm.{s}", X, -38)
-        rot(rig, f"upper_arm.{s}", Y, -6 * sg)
+        rot(rig, f"upper_arm.{s}", Y, 14 * sg)
         rot(rig, f"forearm.{s}", X, -28)
         rot(rig, f"hand.{s}", X, -20)
         curl(rig, s, index=0.25, middle=0.3, ring=0.35, pinky=0.4, thumb=0.15)
@@ -175,7 +182,7 @@ def pose_bed_edge(rig):
 
 def pose_stand_room(rig):
     """Standing in the apartment: weight on one leg, head turned toward the window."""
-    move(rig, "hips", (0.01, 0, -0.004))
+    move(rig, "hips", (0.01, 0, 0.005))
     rot(rig, "hips", Y, 2)
     rot(rig, "spine_02", Y, -2)
     rot(rig, "spine_03", X, 4)
@@ -195,6 +202,7 @@ def pose_pebble(rig):
     rot(rig, "upper_arm.R", Y, 12)
     rot(rig, "forearm.R", X, -92)
     rot(rig, "forearm.R", Z, 20)
+    rot(rig, "hand.R", Z, 180)       # roll first so the palm ends up facing up
     rot(rig, "hand.R", Y, -70)
     rot(rig, "hand.R", X, -10)
     curl(rig, "R", index=0.35, middle=0.35, ring=0.4, pinky=0.45, thumb=0.1)
@@ -221,8 +229,60 @@ def pose_curl(rig):
     face(rig, "exertion")
 
 
+# degrees; tuned against renders/arthur/refcrops/ref_side.png (review r6 "Stance / posture")
+REST = dict(spine_02=4.0, spine_03=6.0, shoulder_roll=8.0, neck=5.0, head_up=10.0,
+            knee=5.0, toe_out=10.0, cancel=0.5)
+
+
+def plant_feet(rig, floor=0.0):
+    """Shift the root so the lowest boot (or foot-bone) point sits at z=floor."""
+    import numpy as np
+    rig.update_tag()
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    dg.update()
+    zs = []
+    for o in bpy.data.objects:
+        if o.type == "MESH" and o.name.startswith("Arthur_boots") and "rig" in o.modifiers:
+            zs.append(_coords(o, dg)[:, 2].min())
+    if not zs:
+        mw = rig.matrix_world
+        for s in ("L", "R"):
+            zs += [(mw @ rig.pose.bones[f"foot.{s}"].head).z, (mw @ rig.pose.bones[f"foot.{s}"].tail).z]
+        zs = [min(zs) - 0.04]
+    move(rig, "root", (0, 0, floor - min(zs)))
+    bpy.context.view_layer.update()
+
+
+def pose_rest(rig):
+    """Neutral standing stance from the approved turnaround (docs/reviews/review_r6.md):
+    rounded upper back, shoulders rolled forward, neck forward, chin forward and up, knees
+    softly bent, feet turned out. Feet stay planted (root lowered so soles are at z=0)."""
+    r = dict(REST)
+    import os   # tuning hook: ARTHUR_REST="head_up=0,knee=0" overrides the defaults
+    for kv in filter(None, os.environ.get("ARTHUR_REST", "").split(",")):
+        k, v = kv.split("=")
+        r[k] = float(v)
+    rot(rig, "spine_02", X, r["spine_02"])
+    rot(rig, "spine_03", X, r["spine_03"])
+    rot(rig, "clavicle.L", Z, -r["shoulder_roll"])
+    rot(rig, "clavicle.R", Z, r["shoulder_roll"])
+    rot(rig, "neck", X, r["neck"])
+    # head pitch is given relative to the world; cancel the spine + neck lean first
+    lean = r["spine_02"] + r["spine_03"] + r["neck"]
+    rot(rig, "head", X, -(lean * r.get("cancel", 1.0) + r["head_up"]))
+    k = r["knee"]
+    for s, sg in (("L", 1), ("R", -1)):
+        rot(rig, f"thigh.{s}", X, -k / 2)
+        rot(rig, f"shin.{s}", X, k)
+        rot(rig, f"foot.{s}", X, -k / 2)
+        rot(rig, f"shin.{s}", Z, r["toe_out"] * sg)   # twist the lower leg: toes out, ankle fixed
+    plant_feet(rig)
+
+
 POSES = {
     # name: (pose fn, props, camera(loc, target, lens, fstop, focus), res)
+    "rest": (pose_rest, (), ((0.0, -2.9, 0.5), (0.0, 0.0, 0.5), 85, 8.0, None), (1000, 1400)),
     "bed_edge": (pose_bed_edge, ("room", "bed"),
                  ((-0.75, -1.85, 0.62), (0.0, -0.02, 0.4), 60, 2.0, (0.0, -0.1, 0.55)), (1600, 1200)),
     "stand_room": (pose_stand_room, ("room",),
@@ -258,7 +318,7 @@ def apply(name, rig, root, cam_coll, CM, B):
         focus = focus or tuple(g)
     if "dumbbell" in props:
         d = dumbbell(CM, coll)
-        g = _grip_point(rig, "R")
+        g = _fist_point(rig, "R")
         across = (rig.matrix_world @ rig.pose.bones["index_1.R"].head -
                   rig.matrix_world @ rig.pose.bones["pinky_1.R"].head).normalized()
         M = Matrix.Translation(g) @ across.to_track_quat("X", "Z").to_matrix().to_4x4()
@@ -271,3 +331,126 @@ def apply(name, rig, root, cam_coll, CM, B):
     sc.render.resolution_x, sc.render.resolution_y = res
     B.VIEWS[f"pose_{name}"] = dict(rot=0, loc=loc, target=target, lens=lens, res=res, fstop=fstop,
                                    focus=focus or target)
+
+
+# ------------------------------------------------------------------ pose checks (no props, no render)
+def _coords(o, dg):
+    import numpy as np
+    e = o.evaluated_get(dg)
+    m = e.to_mesh()
+    a = np.empty(len(m.vertices) * 3)
+    m.vertices.foreach_get("co", a)
+    e.to_mesh_clear()
+    return a.reshape(-1, 3)
+
+
+def _seg_dist(p, a, b):
+    import numpy as np
+    ab = b - a
+    t = np.clip(np.dot(p - a, ab) / max(np.dot(ab, ab), 1e-12), 0, 1)
+    return float(np.linalg.norm(p - (a + t * ab)))
+
+
+TORSO_R = 0.11   # effective body half-depth/width at chest and belly (rig capsule radii are looser)
+
+
+def check(name, rig):
+    """Pose with no props and print deformation numbers. Returns list of failures."""
+    import numpy as np
+    import rig_arthur as RIG
+    fails = []
+    fn, props, cam, res = POSES[name]
+    RIG.reset_pose(rig)
+    fn(rig)
+    rig.update_tag()
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    dg.update()
+    meshes = [o for o in bpy.data.objects if o.type == "MESH" and "rig" in o.modifiers
+              and not o.hide_viewport]
+    by = {}
+    for o in meshes:
+        if o.name.startswith("Arthur_"):
+            by.setdefault(o.name.split("_")[1], []).append(o)
+    # (a) boot soles vs the floor
+    zmin = {}
+    for s in ("L", "R"):
+        zs = []
+        for o in by.get("boots", []):
+            c = _coords(o, dg)
+            # left boot = positive x
+            c = c[c[:, 0] > 0] if s == "L" else c[c[:, 0] < 0]
+            if len(c):
+                zs.append(c[:, 2].min())
+        zmin[s] = min(zs)
+    bed = name == "bed_edge"
+    lo = -0.01
+    hi = 0.02 if bed else None
+    for s, z in zmin.items():
+        if z < lo:
+            fails.append(f"{name}: boot.{s} sole z={z:.4f} below floor")
+        if hi is not None and z > hi:
+            fails.append(f"{name}: boot.{s} sole z={z:.4f} not resting on floor")
+    # (b) hands vs torso / thigh capsules
+    torso = ["hips", "spine_01", "spine_02", "spine_03"]
+    mw = rig.matrix_world
+    pen_t, pen_th = 0.0, 0.0
+    for s in ("L", "R"):
+        for b in (f"hand.{s}", f"middle_1.{s}", f"index_2.{s}", f"pinky_2.{s}"):
+            p = np.array(mw @ rig.pose.bones[b].head)
+            for t in torso:
+                pb = rig.pose.bones[t]
+                d = _seg_dist(p, np.array(mw @ pb.head), np.array(mw @ pb.tail)) - TORSO_R
+                pen_t = max(pen_t, -d)
+            for t in (f"thigh.{s}", f"thigh.{'R' if s == 'L' else 'L'}"):
+                pb = rig.pose.bones[t]
+                d = _seg_dist(p, np.array(mw @ pb.head), np.array(mw @ pb.tail)) - RIG.RADIUS["thigh"]
+                pen_th = max(pen_th, -d)
+    if pen_t > 0.0:
+        fails.append(f"{name}: hand/finger joint {pen_t:.3f} BU inside torso capsule")
+    if pen_th > 0.03:
+        fails.append(f"{name}: hand/finger joint {pen_th:.3f} BU inside thigh capsule")
+    # (c) weights
+    unw = sum(1 for o in meshes for v in o.data.vertices if not v.groups)
+    if unw:
+        fails.append(f"{name}: {unw} unweighted vertices")
+    msg = (f"pose {name}: boot sole zmin L={zmin['L']:.4f} R={zmin['R']:.4f}; hand-in-torso depth "
+           f"{pen_t:.4f}; hand-in-thigh depth {pen_th:.4f}; unweighted {unw}")
+    if name == "bed_edge":
+        gaps = [min(_seg_dist(np.array(mw @ rig.pose.bones[f"hand.{s_}"].head), np.array(mw @ rig.pose.bones[f"thigh.{q}"].head),
+                              np.array(mw @ rig.pose.bones[f"thigh.{q}"].tail)) - RIG.RADIUS["thigh"] for q in "LR") for s_ in "LR"]
+        if max(gaps) > 0.04:
+            fails.append(f"{name}: hands not resting on the knees (wrist {max(gaps):.3f} BU from thigh surface)")
+    if name == "pebble":
+        bz = (mw.to_3x3() @ rig.pose.bones["hand.R"].matrix.to_3x3()).col[2].z
+        if bz > -0.7:
+            fails.append(f"{name}: right palm not facing up (back-of-hand normal z {bz:.2f})")
+    # (d) curl: right fingertips vs dumbbell grip point
+    if name == "curl":
+        g = _fist_point(rig, "R")
+        across = (mw @ rig.pose.bones["index_1.R"].head - mw @ rig.pose.bones["pinky_1.R"].head).normalized()
+        ds = []
+        for fn_ in RIG.FINGERS:
+            v = mw @ rig.pose.bones[f"{fn_}_3.R"].tail - g
+            v = v - across * v.dot(across)      # the bar runs across the hand: measure around it
+            ds.append(v.length)
+        msg += f"; R fingertip distance to bar axis (fist point) " + ", ".join(f"{d:.3f}" for d in ds)
+        if max(ds) > 0.04:
+            fails.append(f"{name}: right fingertips {max(ds):.3f} BU from bar axis (>0.04)")
+    for s_ in ("L", "R"):
+        h = mw @ rig.pose.bones[f"hand.{s_}"].head
+        t = mw @ rig.pose.bones[f"hand.{s_}"].tail
+        bz = (mw.to_3x3() @ rig.pose.bones[f"hand.{s_}"].matrix.to_3x3()).col[2].z
+        td = min(_seg_dist(np.array(h), np.array(mw @ rig.pose.bones[f"thigh.{q}"].head), np.array(mw @ rig.pose.bones[f"thigh.{q}"].tail)) - RIG.RADIUS["thigh"] for q in "LR")
+        msg += f"; hand.{s_} back-normal z {bz:.2f}, gap to thigh surface {td:.3f}; hand.{s_} head ({h.x:.3f},{h.y:.3f},{h.z:.3f}) tail ({t.x:.3f},{t.y:.3f},{t.z:.3f})"
+    print("RIG " + msg)
+    return fails
+
+
+def check_all(names, rig):
+    fails = []
+    for n in names:
+        fails += check(n, rig)
+    for f in fails:
+        print("RIG pose FAIL:", f)
+    return not fails
