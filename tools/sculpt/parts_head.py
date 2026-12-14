@@ -38,10 +38,10 @@ NZH = Noise3(seed=RNG_SEED + 11)
 PROFILE = np.array([
     # z      half-w  front   back
     (0.736, 0.050, -0.146, -0.064),
-    (0.746, 0.070, -0.160, -0.040),
-    (0.760, 0.087, -0.153, -0.012),
-    (0.780, 0.092, -0.145, 0.018),
-    (0.800, 0.093, -0.140, 0.038),
+    (0.746, 0.070, -0.158, -0.040),   # r8: one flat plane from nose base to chin (no scoop,
+    (0.760, 0.087, -0.158, -0.012),   #     no lip mass jutting ahead of the chin)
+    (0.780, 0.092, -0.156, 0.018),
+    (0.800, 0.093, -0.150, 0.038),
     (0.822, 0.098, -0.128, 0.052),
     (0.846, 0.095, -0.124, 0.058),
     (0.872, 0.091, -0.119, 0.062),
@@ -73,7 +73,7 @@ def face_loft(asym=True):
             W = W * (1 + 0.03 * (p[:, 0] > 0) * lowz + 0.022 * (p[:, 0] < 0) * highz)
         yc = 0.5 * (F + B)
         D = 0.5 * (B - F)
-        n = np.interp(z, (0.74, 0.78, 0.84, 0.88, 0.93), (2.05, 2.3, 2.9, 3.3, 2.6))   # r6: round jowls (one U)
+        n = np.interp(z, (0.74, 0.78, 0.84, 0.88, 0.93), (2.0, 2.08, 2.7, 3.3, 2.6))   # r8: no corner folds beside the mouth
         r = ((np.abs(p[:, 0]) / W) ** n + (np.abs(p[:, 1] - yc) / D) ** n) ** (1.0 / n)
         dxy = (r - 1.0) * np.minimum(W, D)
         dz = np.maximum(zt[0] - z, z - zt[-1])
@@ -94,14 +94,16 @@ def head_base():
     # measured order of projection (ahead of the ear centre): nose 0.157 > chin 0.152 >
     # mouth 0.145 > upper lip 0.136 -- the lower face projects, but never past the nose
     mound = ellipsoid((0.002, -0.118, 0.788), (0.078, 0.015, 0.034))   # r6: wider, its edges made marionette folds
-    chin = ellipsoid((0.005, -0.158, 0.749), (0.047, 0.019, 0.017))   # owner: chin forward; r6 lower so the lip does not jut
+    # r8: the chin block sat at LIP height (it was the jutting 'lip' mass and, hanging below
+    # the jaw, the knob under the chin); now low, inside the jaw line, still forward (owner)
+    chin = ellipsoid((0.005, -0.150, 0.745), (0.05, 0.016, 0.011))
     neck = round_cone((0, -0.012, 0.79), (0, -0.012, 0.66), 0.076, 0.076)   # r4: straight column ~80% of the jaw
     temple = sphere((-0.074, -0.066, 0.908), 0.034)          # a pressed-on lump, right side
     b = union(face, cranium, k=0.04)
     b = union(b, occiput, k=0.03)
     # r5: cheek pads removed (their blend edges read as folds and a diagonal crease)
     b = union(b, mound, k=0.05)
-    b = union(b, chin, k=0.03)
+    b = union(b, chin, k=0.035)
     b = union(b, neck, k=0.04)
     return b
 
@@ -241,13 +243,13 @@ def head_parts(E):
     # wide shallow crease: a fat tube centred OUTSIDE the surface cuts ~1.5-2 mm deep and
     # ~7 mm wide, so it is smooth (resolvable) without reading as an incised groove
     pts = [front_pt(head, x, z + 0.0008, -0.0022) for x, z in zip(xf, zf)]
-    groove = tube(pts, list(0.0012 + 0.0021 * roll + E["open"] * 0.5 * roll), k=0.005)   # r4: shallow crease, no duck-bill notch
+    groove = tube(pts, list(0.0018 + 0.0017 * roll + E["open"] * 0.5 * roll), k=0.005)   # r4: shallow crease, no duck-bill notch
     head = subtract(head, groove, k=0.004)
     # shallow philtrum crease from the nose to the upper lip (reference close-up)
     # starts below the nose, ends above the lip
-    phil = tube([front_pt(head, 0.004, 0.79, -0.0006), front_pt(head, 0.003, mz + 0.022, -0.0006)],   # r6: stops ~1/8 eye above the lip
-                [0.0011, 0.0008])   # r7: fainter, tapering out (read as a drip)
-    head = subtract(head, phil, k=0.004)
+    phil = tube([front_pt(head, 0.004, 0.79, -0.0006), front_pt(head, 0.003, mz + 0.024, -0.0006)],   # r6: stops ~1/8 eye above the lip
+                [0.0010, 0.0010])   # r8: constant fine line
+    head = subtract(head, phil, k=0.0012)   # r8: a big k raised a bead at the end
     if E["open"] > 0:
         head = subtract(head, ellipsoid(front_pt(head, 0.0, mz, 0.004), (0.02 * w, 0.01, E["open"])),
                         k=0.003)
@@ -549,4 +551,11 @@ def hair_parts(E):
     # r2: no visible cap; the strands root straight into the scalp (the cap showed as a
     # brown patch with a hard edge from every view)
     empty = lambda p: np.full(len(p), 1.0)  # noqa: E731
+    # r8: crown patch (pale scalp showed inside the crown hair, review r7)
+    # (own generator, so the approved strands after this keep their random draws)
+    rc = np.random.default_rng(RNG_SEED + 808)
+    for k in range(6):
+        ph = 180 + rc.uniform(-40, 40)
+        to_tip(ph, rc.uniform(8, 26), ph + rc.uniform(-10, 10), rc.uniform(30, 60), rc.uniform(1.0, 1.2),
+               rc.uniform(0.0032, 0.004), 0)
     return empty, locals_, noise, masks, ((-0.33, -0.28, 0.8), (0.33, 0.27, 1.13))

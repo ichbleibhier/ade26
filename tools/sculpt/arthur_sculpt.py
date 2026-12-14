@@ -108,18 +108,19 @@ def sleeve_shoulder(side):
     return np.array(SHOULDER[side], float)
 
 
-COLLAR_AX = (0, -0.45, 1)
+COLLAR_TILT = 0.69
+COLLAR_AX = (0, -COLLAR_TILT, 1)
 
 
 def collar_c(y):
     """Height of the collar-ring centre plane (tilted: front dips under the chin, back rises)."""
-    return 0.725 + 0.45 * (y + 0.146) + float(HEAD_LIFT[2])
+    return 0.791 + COLLAR_TILT * (y + 0.06)
 
 
 def collar_limit(p):
     """Top of the sweater: the collar plane at the neck, one 28-30 degree slope out to the shoulder."""
     ax = np.abs(p[:, 0])
-    return collar_c(p[:, 1]) - 0.022 - 0.55 * np.maximum(ax - 0.075, 0)
+    return collar_c(p[:, 1]) - 0.019 - 0.42 * np.maximum(ax - 0.075, 0)
 
 
 def sweater_body(sleeves=True):
@@ -141,8 +142,8 @@ def sweater_body(sleeves=True):
     s = union(s, hump, k=0.08)
     # neck sleeve: fills the sweater up to the tilted collar plane so the roll sits on a closed tube
     def neck_f(p):
-        r = np.sqrt(p[:, 0] ** 2 + (p[:, 1] + 0.06) ** 2) - 0.088
-        top = p[:, 2] - (collar_c(-0.06) + 0.45 * (p[:, 1] + 0.06) - 0.014)
+        r = np.sqrt(p[:, 0] ** 2 + (p[:, 1] + 0.06) ** 2) - 0.082
+        top = p[:, 2] - (collar_c(p[:, 1]) - 0.014)
         return np.maximum(np.maximum(r, top), 0.66 - p[:, 2])
     s = union(s, neck_f, k=0.03)
     # hem cut first (torso only), then the sleeves are added so the arms are not trimmed
@@ -153,9 +154,9 @@ def sweater_body(sleeves=True):
         for side in ("R", "L"):
             out = -1 if side == "R" else 1
             S = sleeve_shoulder(side)
-            cap = sphere(S, 0.065)
+            cap = sphere(S, 0.068)
             arm = round_cone(S, ELBOW[side], 0.068, 0.066)
-            fill = round_cone((out * 0.085, -0.01, 0.745 + L_ - 0.045), S, 0.05, 0.065)   # collar-to-shoulder slope
+            fill = round_cone((out * 0.085, -0.01, 0.745 + L_ - 0.045), S, 0.05, 0.068)   # collar-to-shoulder slope
             s = union(s, union(cap, arm, fill, k=0.03), k=0.05)
         s = intersect(s, lambda p: p[:, 2] - collar_limit(p), k=0.03)
     return s
@@ -216,18 +217,19 @@ def sweater_parts():
         lip = torus(cut - axis * 0.008, 0.062, 0.012, axis)
         loc.append(Local("union", lip, cut - 0.1, cut + 0.1, k=0.008))
     # collar: a distinct rolled tube ~0.022 tall, ~0.016 proud, with a crease where it meets the sweater
-    cc = np.array((0, -0.06, collar_c(-0.06)))
+    cc = np.array((0, -0.06, float(collar_c(-0.06))))
     ax = np.array(COLLAR_AX, float)
     axn = ax / np.linalg.norm(ax)
     box = ((-0.16, -0.22, 0.68), (0.16, 0.1, 0.95))
     # thick lumpy mock-turtleneck roll: two overlapping tubes (~0.047 tall, ~0.025 thick)
     for dz in (-0.0105, 0.0105):
-        loc.append(Local("union", torus(cc + axn * dz, 0.078, 0.0125, ax), box[0], box[1], k=0.008))
+        loc.append(Local("union", torus(cc + axn * dz, 0.085, 0.0125, ax), box[0], box[1], k=0.012))
     for k_ in range(10):                               # soft lumps round the roll
         a_ = 2 * np.pi * (k_ + 0.37 * np.sin(k_ * 2.1)) / 10
         u = np.array((np.cos(a_), np.sin(a_), 0.0))
-        c_ = cc + np.array((0.0786 * u[0], 0.0786 * u[1], 0.45 * 0.0786 * u[1])) + axn * (0.006 * np.sin(k_ * 3.3))
-        loc.append(Local("union", sphere(c_, 0.0145), c_ - 0.03, c_ + 0.03, k=0.01))
+        yo = 0.085 * u[1] / np.sqrt(1 + COLLAR_TILT ** 2)     # horizontal y offset of a point on the tilted ring
+        c_ = cc + np.array((0.085 * u[0], yo, COLLAR_TILT * yo)) + axn * (0.006 * np.sin(k_ * 3.3))
+        loc.append(Local("union", sphere(c_, 0.0135), c_ - 0.03, c_ + 0.03, k=0.01))
     noise = [(6.0, 0.0045, 3), (17.0, 0.0014, 2)]
     return s, loc, noise, None, ((-0.42, -0.24, 0.32), (0.42, 0.2, 0.95))
 

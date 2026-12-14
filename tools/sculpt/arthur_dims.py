@@ -34,9 +34,9 @@ def world_to_offset(v):
     return HEAD_PIVOT + (np.asarray(v) - HEAD_LIFT - HEAD_PIVOT) / HEAD_SCALE
 # iter2 (owner review): shoulders lower and narrower, sloping straight down from the collar;
 # arms hang close to the body with the elbows slightly back and the forearms forward
-SHOULDER = {"R": (-0.215, 0.01, 0.612), "L": (0.218, 0.008, 0.609)}   # r6: corner dropped 0.04, deltoid in 0.035
-ELBOW = {"R": (-0.238, -0.004, 0.50), "L": (0.242, 0.0, 0.497)}   # r6: arm 4-5 deg further in
-WRIST = {"R": (-0.226, -0.046, 0.386), "L": (0.230, -0.041, 0.383)}   # r6: hands in 0.057, down 0.012 (fingertips ~0.02 below sock roll top)
+SHOULDER = {"R": (-0.235, 0.01, 0.642), "L": (0.238, 0.008, 0.639)}   # r8: deltoid up 0.03 and out 0.02
+ELBOW = {"R": (-0.263, -0.004, 0.50), "L": (0.267, 0.0, 0.497)}   # r8: elbow out 0.025, wrist unchanged
+WRIST = {"R": (-0.226, -0.046, 0.401), "L": (0.230, -0.041, 0.398)}   # r8: +0.015 (wider r8 hands put the tips ~0.045 below the sock roll; reference ~0.02)
 HIP_X = 0.092
 FOOT_X = {"R": -0.104, "L": 0.107}
 SWEATER_BOTTOM = 0.53

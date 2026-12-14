@@ -134,7 +134,10 @@ def _boot_local(seed):
     def bodyf2(q):
         q = q - np.array((0.0, 0.0, SOLE_UP))
         amp = 0.0034 * (1.0 - 0.45 * _smooth01((q[:, 2] - 0.085) / 0.05))   # keep the shaft wall intact
-        return upper(q) + amp * NZ.fbm(q + off, 9.0, 2)
+        # no hand-pushed noise under the lacing strip, so the laces sit on a clean surface
+        m = (np.clip((0.040 - np.abs(q[:, 0])) / 0.012, 0, 1) * np.clip((q[:, 1] - 0.025) / 0.015, 0, 1)
+             * np.clip((0.112 - q[:, 1]) / 0.015, 0, 1))
+        return upper(q) + amp * (1.0 - m) * NZ.fbm(q + off, 9.0, 2)
 
     def full_local(q):
         return np.minimum(bodyf2(q), sole(q))
@@ -226,8 +229,8 @@ def boot(side):
     pts = [back(x, 0.118 + SOLE_UP - 0.014 - 0.012 * np.cos(x / 0.045 * 1.4)) for x in np.linspace(-0.042, 0.042, 7)]
     fold(pts, r=0.0042, up=0.0030, taper=(0.4, 1.0, 1.0, 1.0, 1.0, 1.0, 0.4))
     # ---- lace stations running down the instep: (y, z, ray tilt from horizontal in degrees)
-    stations = [(0.040, 0.153, 82), (0.050, 0.143, 72), (0.0595, 0.1326, 64), (0.069, 0.1216, 55),
-                (0.0785, 0.110, 49), (0.088, 0.100, 45), (0.094, 0.094, 43)]
+    stations = [(0.040, 0.153, 82), (0.049, 0.1446, 74), (0.0576, 0.1347, 67), (0.0662, 0.1251, 60),
+                (0.0748, 0.1146, 53), (0.0834, 0.1049, 48), (0.092, 0.096, 44), (0.098, 0.090, 42)]
 
     def st(f):
         i = int(np.clip(np.floor(f), 0, len(stations) - 2))
@@ -243,18 +246,18 @@ def boot(side):
         return surface_along(full, P + n * 0.15, -n, t_max=0.3)
 
     ex = 0.0225
-    rows = [1, 2, 3, 4, 5]
+    rows = [1, 2, 3, 4, 5, 6]
     eye = {}
-    lace_r = 0.0028
+    lace_r = 0.0027
     for i in rows:
         for sgn in (-1, 1):
             p0 = hit(sgn * ex, i)
             n0 = normal(p0)
             eye[(i, sgn)] = p0
             c = p0 + n0 * 0.0006          # flat eyelet ring (no hooks: they read as spikes)
-            loc.append(Local("union", sphere(c, 0.0030), c - 0.011, c + 0.011, k=0.0008))
+            loc.append(Local("union", sphere(c, 0.0027), c - 0.011, c + 0.011, k=0.0008))
 
-    def lace_path(xa, fa, xb, fb, over, steps=7):
+    def lace_path(xa, fa, xb, fb, over, steps=9):
         pts = []
         for s_ in range(steps):
             t = s_ / (steps - 1)
@@ -265,9 +268,9 @@ def boot(side):
     for i in rows[:-1]:
         for sgn in (-1, 1):
             pts = lace_path(sgn * ex, i, -sgn * ex, i + 1, 1.0 if sgn > 0 else 0.0)
-            loc.append(Local.tube("union", pts, [lace_r] * len(pts), k=0.0016))
+            loc.append(Local.tube("union", pts, [lace_r] * len(pts), k=0.0012))
     pts = lace_path(-ex, rows[-1], ex, rows[-1], 0.0, 5)       # bottom rung
-    loc.append(Local.tube("union", pts, [lace_r] * len(pts), k=0.0016))
+    loc.append(Local.tube("union", pts, [lace_r] * len(pts), k=0.0012))
     # knot at the top, between the hooks' row and the collar
     kp = hit(0.0, 0.8)
     kn = normal(kp)
@@ -276,7 +279,7 @@ def boot(side):
     for sgn in (-1, 1):
         a0 = eye[(1, sgn)]
         pts = lace_path(sgn * ex, 1, sgn * 0.004, 0.8, 0.0, 4)
-        loc.append(Local.tube("union", pts, [lace_r] * len(pts), k=0.0016))
+        loc.append(Local.tube("union", pts, [lace_r] * len(pts), k=0.0012))
     # short flat bow: two small loops lying on the leather
     bow = {-1: [(0, .8, 0.0), (.008, .66, .001), (.018, .72, .0015), (.020, 1.0, .0015), (.012, 1.12, .001), (0, .8, .0005)],
            1: [(0, .8, 0.0), (.008, .66, .001), (.018, .72, .0015), (.020, 1.0, .0015), (.012, 1.12, .001), (0, .8, .0005)]}
@@ -286,7 +289,7 @@ def boot(side):
             p0 = hit(sgn * x, f)
             pts.append(p0 + normal(p0) * 0.0013)
         pts = [tuple(v) for v in catmull(pts, 5)]
-        loc.append(Local.tube("union", pts, [0.0028] * len(pts), k=0.0012))
+        loc.append(Local.tube("union", pts, [0.0027] * len(pts), k=0.0012))
     return full, loc
 
 

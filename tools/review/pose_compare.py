@@ -28,7 +28,8 @@ RIG_KEY = {"suspenders": "suspender"}      # PART_BONES key for each ply
 ANG = {"front": 0, "threeq": 35, "side": 90, "back": 180}
 MIRROR = {"front": False, "threeq": True, "side": True, "back": False}
 CLOSE = {"shoulders": ((0, -0.02, 0.62), 0.8), "hips": ((0, -0.02, 0.42), 0.8), "legs": ((0, -0.02, 0.2), 0.8),
-         "head": ((0, -0.08, 0.82), 0.7)}
+         "head": ((0, -0.08, 0.82), 0.7),
+         "hands": ((0, -0.05, 0.38), 0.9)}
 
 try:
     import bpy
@@ -122,7 +123,7 @@ def blender_main():
     sc.camera = cam
     elev = math.radians(-3)
 
-    def shoot(prefix, name, centre, dist, deg):
+    def shoot(prefix, name, centre, dist, deg, elev=elev):
         rr = math.radians(deg)
         ctr = Vector(centre)
         loc = ctr + Vector((math.sin(rr) * math.cos(elev) * dist, -math.cos(rr) * math.cos(elev) * dist,
@@ -149,6 +150,12 @@ def blender_main():
         if o.name.startswith("Arthur_boots"):
             c = poses._coords(o, dg)
             print(f"POSE boots zmin {c[:, 2].min():.4f}")
+            for sd, sel in (("L", c[:, 0] > 0), ("R", c[:, 0] < 0)):
+                q = c[sel][:, :2] - c[sel][:, :2].mean(0)
+                ev, evec = np.linalg.eigh(q.T @ q)
+                d = evec[:, 1]
+                d = d if d[1] < 0 else -d          # toward -y (forward)
+                print(f"POSE boot.{sd} long axis turned {math.degrees(math.atan2(d[0], -d[1])):+.1f} deg from -y (L out is +, R out is -)")
 
 
 # ------------------------------------------------------------------ driver

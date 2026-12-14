@@ -46,9 +46,9 @@ PART_BONES = {
     "head": (["head"], 0.02),
     "hair": (["head"], 0.02),
     "body_skin": (["forearm.*", "hand.*", "finger.*", "thumb.*", "thigh.*", "shin.*"], 0.006),
-    "sweater": (["spine_01", "spine_02", "spine_03", "neck", "clavicle.*", "upper_arm.*", "forearm.*"], 0.05),
+    "sweater": (["spine_01", "spine_02", "spine_03", "neck", "head", "clavicle.*", "upper_arm.*", "forearm.*"], 0.05),
     "shorts": (["hips", "spine_01", "thigh.*"], 0.03),
-    "socks": (["shin.*", "foot.*"], 0.012),
+    "socks": (["shin.*"], 0.012),     # same bone as the leg skin inside them: no skin through the sock
     "boots": (["foot.*", "shin.*"], 0.01),
     "suspender": (["hips", "spine_01", "spine_02", "spine_03"], 0.03),
 }
@@ -263,6 +263,21 @@ def smooth_weights(W, me, iters):
     return W / W.sum(1, keepdims=True)
 
 
+def collar_weights(W, P, names, share=0.5, span=0.09):
+    """Collar follows the head: the top `span` of the sweater (neck ring, front weighted most)
+    gives `share` of its weight to neck+head (head 60/neck 40) and keeps the rest on the chest."""
+    ztop = P[:, 2].max()
+    f = np.clip((P[:, 2] - (ztop - span)) / span, 0, 1) ** 1.5
+    cy = np.median(P[P[:, 2] > ztop - span][:, 1])
+    front = np.clip((cy - P[:, 1]) / 0.05, 0, 1)         # -y is the front
+    f = f * (0.6 + 0.4 * front) * share                   # front top ring reaches the full share
+    ih, inn = names.index("head"), names.index("neck")
+    W = W * (1 - f[:, None])
+    W[:, ih] += 0.6 * f
+    W[:, inn] += 0.4 * f
+    return W / W.sum(1, keepdims=True)
+
+
 def skin(obj, rig, part):
     pats, tau = PART_BONES[part]
     names = [n for n in _expand(pats) if n in rig.data.bones]
@@ -273,6 +288,8 @@ def skin(obj, rig, part):
     W = capsule_weights(P, *_bone_segments(rig, names), tau)
     if SMOOTH.get(part):
         W = smooth_weights(W, me, SMOOTH[part])
+    if part == "sweater":
+        W = collar_weights(W, P, names)
     for j, n in enumerate(names):
         idx = np.nonzero(W[:, j] > 1e-3)[0]
         if not len(idx):

@@ -88,25 +88,27 @@ def hand(side, var):
     # axis and made a slab beside the forearm, clipped flat by the grid)
     flare = round_cone(tw((0, 0.0, -0.045)), tw((0, 0.004, 0.035)), 0.048, 0.064)
     wrist_e = ellipsoid(tw((0.0, 0.003, 0.022)), (0.062, 0.048, 0.046), M)
-    dome = ellipsoid(tw((0.002, -0.006, 0.105)), np.array((0.092, 0.041, 0.091)) * A, M)
-    pad = ellipsoid(tw((-0.004, 0.016, 0.120)), np.array((0.090, 0.034, 0.071)) * A, M)
+    dome = ellipsoid(tw((0.002, -0.006, 0.105)), np.array((0.110, 0.041, 0.091)) * A, M)
+    pad = ellipsoid(tw((-0.004, 0.016, 0.120)), np.array((0.108, 0.034, 0.071)) * A, M)
     th_R = R_of(norm((0.95, 0.0, -0.3)), (0, 1, 0), norm((0.3, 0.0, 0.95)))
-    thenar = ellipsoid(tw((0.058, 0.028, 0.058)), (0.040, 0.036, 0.054), th_R)
-    heel = ellipsoid(tw((-0.006, 0.030, 0.048)), np.array((0.076, 0.033, 0.046)) * A, M)  # palm heel
-    hypo = ellipsoid(tw((-0.066, 0.022, 0.101)), (0.032, 0.030, 0.071), M)
+    thenar = ellipsoid(tw((0.070, 0.028, 0.058)), (0.048, 0.036, 0.054), th_R)
+    heel = ellipsoid(tw((-0.006, 0.030, 0.048)), np.array((0.091, 0.033, 0.046)) * A, M)  # palm heel
+    hypo = ellipsoid(tw((-0.079, 0.022, 0.101)), (0.038, 0.030, 0.071), M)
 
     # ------------------------------------------------------------------ fingers
     # fat, short sausages pressed side by side; curl grows slightly from index to pinky
     #        u0      w0     v0      r       L1     L2     L3    flex (MCP, PIP, DIP)  splay
     # round 5: fingers touch along their first half, free part 15% shorter and 10% thicker,
     # palm lengthened by the same amount (w0 moved forward), ~20 deg more curl
-    spec = [(0.0715, 0.158, 0.000, 0.0237, 0.0595, 0.0459, 0.0366, (0.36, 0.71, 0.60), 0.004),
-            (0.0235, 0.165, -0.002, 0.0248, 0.0638, 0.0493, 0.0391, (0.39, 0.75, 0.62), 0.0),
-            (-0.025, 0.161, -0.001, 0.0237, 0.0604, 0.0468, 0.0366, (0.42, 0.78, 0.64), -0.004),
-            (-0.0705, 0.148, 0.002, 0.0215, 0.0519, 0.0400, 0.0323, (0.46, 0.81, 0.66), -0.010)]
+    # round 8: palm and fingers 20% wider (u spacing and radius x1.2); all four fingers share nearly
+    # the same total curl so the tips end together (the old pinky over-curled and stuck backward)
+    spec = [(0.0858, 0.134, 0.000, 0.0284, 0.0526, 0.0406, 0.0324, (0.24, 0.36, 0.30), 0.004),
+            (0.0282, 0.141, -0.002, 0.0298, 0.0564, 0.0436, 0.0346, (0.24, 0.36, 0.30), 0.0),
+            (-0.030, 0.137, -0.001, 0.0284, 0.0534, 0.0414, 0.0324, (0.24, 0.36, 0.30), -0.004),
+            (-0.0846, 0.124, 0.002, 0.0258, 0.0459, 0.0353, 0.0286, (0.24, 0.36, 0.30), -0.010)]
     # per-hand variation: the left hand curls a little more, fingers differ slightly
-    jit = {"R": [(0.0, 0.0), (0.02, 0.0), (-0.02, 0.01), (0.03, -0.01)],
-           "L": [(0.05, 0.004), (0.03, 0.0), (0.06, -0.006), (0.04, 0.008)]}[side]
+    jit = {"R": [(0.0, 0.0), (0.0, 0.0), (0.0, 0.0), (0.0, 0.0)],
+           "L": [(0.02, 0.0), (0.02, 0.0), (0.02, 0.0), (0.02, 0.0)]}[side]
 
     # round 6: the curl direction is tilted in u so the curled fingers point straight back
     # (world -x/+x component of the palm normal cancelled) instead of sideways at the leg
@@ -153,7 +155,7 @@ def hand(side, var):
         fn = pad
         fingers.append(fn)
         tip_pts.append(tw(P3 - dirn(f1 + f2 + f3) * tip_r * 0.15))
-        tip_rs.append(tip_r * 0.80)
+        tip_rs.append(tip_r * 0.90)
         knuckle_pts.append(P0 + dors(f1 * 0.5) * 0.004)
 
         # knuckle bumps: MCP (broad, on the back of the hand) and PIP (on the bent joint)
@@ -181,24 +183,24 @@ def hand(side, var):
         joints["fingers"].append([np.round(tw(q), 5).tolist() for q in (P0, P1, P3)])
         joints["finger_dips"].append(np.round(tw(P2), 5).tolist())
 
-    tip_bar = tube(tip_pts, tip_rs, k=0.004)      # joins the curled tips into one wavy mitten edge
-    knuckle_ridge = tube([tw(q) for q in knuckle_pts], [0.021, 0.022, 0.021, 0.019], k=0.01)
+    tip_bar = tube(tip_pts, tip_rs, k=0.008)      # joins the curled tips into one wavy mitten edge
+    knuckle_ridge = tube([tw(q) for q in knuckle_pts], [0.025, 0.026, 0.025, 0.023], k=0.01)
 
     # ------------------------------------------------------------------ thumb
     # short and thick, rooted in the thenar pad, lying forward against the index finger
     tv = 0.004 if lft else 0.0
-    T0 = np.array((0.055, 0.016, 0.030))
-    T1 = np.array((0.098, 0.000, 0.066))
-    T2 = np.array((0.118, -0.016 + tv, 0.104))
-    T3 = np.array((0.124, -0.024 + tv, 0.138))
+    T0 = np.array((0.066, 0.016, 0.030))
+    T1 = np.array((0.108, -0.002, 0.074))
+    T2 = np.array((0.128, -0.020 + tv, 0.128))
+    T3 = np.array((0.134, -0.030 + tv, 0.178))
     th_fn, _, _ = _sausage([tw(q) for q in (T0, T1, T2, T3)], [0.039, 0.037, 0.034, 0.030], k=0.0)
     t_dir = norm(T3 - T2)
-    t_dors = norm(np.array((0.78, -0.62, 0.0)) - t_dir * (np.array((0.78, -0.62, 0.0)) @ t_dir))
+    t_dors = norm(np.array((0.35, -0.94, 0.0)) - t_dir * (np.array((0.35, -0.94, 0.0)) @ t_dir))
     t_ac = np.cross(t_dir, t_dors)
     tnR = R_of(t_ac, t_dir, t_dors)
-    tnc = T2 + t_dir * 0.026 + t_dors * 0.0305
+    tnc = T2 + t_dir * 0.038 + t_dors * 0.0305
     tnrad = np.array((0.020, 0.018, 0.0042))
-    th_axis = T2 + t_dir * 0.026
+    th_axis = T2 + t_dir * 0.038
     th_mask = ellipsoid(tw(th_axis + t_dors * 0.030), (0.019, 0.019, 0.012), tnR)
     th_n = t_dors @ M
     th_c = tw(th_axis + t_dors * 0.0275)
@@ -229,7 +231,7 @@ def hand(side, var):
         fing = fd[0]
         for g in fd[1:]:
             fing = smin(fing, g, 0.006)                      # pressed together, soft valleys
-        fing = smin(fing, tip_bar(p), 0.012)
+        fing = smin(fing, tip_bar(p), 0.016)
         d = smin(palm, fing, 0.016)                          # organic web into the palm
         d = smin(d, th_fn(p), 0.014)
 

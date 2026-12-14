@@ -230,8 +230,8 @@ def pose_curl(rig):
 
 
 # degrees; tuned against renders/arthur/refcrops/ref_side.png (review r6 "Stance / posture")
-REST = dict(spine_02=4.0, spine_03=6.0, shoulder_roll=8.0, neck=5.0, head_up=10.0,
-            knee=5.0, toe_out=10.0, cancel=0.5)
+REST = dict(spine_01=-3.0, spine_02=7.0, spine_03=6.0, shoulder_x=10.0, elbow=10.0, shoulder_roll=8.0, neck=5.0, head_up=10.0,
+            knee=5.0, toe_out=16.0, cancel=0.5)
 
 
 def plant_feet(rig, floor=0.0):
@@ -263,19 +263,22 @@ def pose_rest(rig):
     for kv in filter(None, os.environ.get("ARTHUR_REST", "").split(",")):
         k, v = kv.split("=")
         r[k] = float(v)
+    rot(rig, "spine_01", X, r["spine_01"])     # negative: lumbar extension removed, belly back
     rot(rig, "spine_02", X, r["spine_02"])
     rot(rig, "spine_03", X, r["spine_03"])
     rot(rig, "clavicle.L", Z, -r["shoulder_roll"])
     rot(rig, "clavicle.R", Z, r["shoulder_roll"])
     rot(rig, "neck", X, r["neck"])
     # head pitch is given relative to the world; cancel the spine + neck lean first
-    lean = r["spine_02"] + r["spine_03"] + r["neck"]
+    lean = r["spine_01"] + r["spine_02"] + r["spine_03"] + r["neck"]
     rot(rig, "head", X, -(lean * r.get("cancel", 1.0) + r["head_up"]))
     k = r["knee"]
     for s, sg in (("L", 1), ("R", -1)):
         rot(rig, f"thigh.{s}", X, -k / 2)
         rot(rig, f"shin.{s}", X, k)
         rot(rig, f"foot.{s}", X, -k / 2)
+        rot(rig, f"upper_arm.{s}", X, -r["shoulder_x"])    # arm swings forward, hand ends in front of the thigh
+        rot(rig, f"forearm.{s}", X, -r["elbow"])
         rot(rig, f"shin.{s}", Z, r["toe_out"] * sg)   # twist the lower leg: toes out, ankle fixed
     plant_feet(rig)
 

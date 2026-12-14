@@ -21,35 +21,31 @@ shot work starts. Record it here: date, what was approved, by whom.
 | 4 | 12 | 4 | `review_r4.md` |
 | 5 | 15 | 5 | `review_r5.md` |
 | 6 | 13 (bags reopened) | 5 | `review_r6.md` |
-| 7 | 16 | 7 | `review_r7.md` (latest; read in full) |
+| 7 | 16 | 7 | `review_r7.md` |
+| 8 | 17 | 13 | `review_r8.md` (latest; read in full) |
 
 Counts are row verdicts from the judge, not a similarity score.
 
-## State after round 7 (2026-12-14)
+## State after round 8 (2026-12-14)
 
-Latest review sheets: `renders/arthur/review_r7/01-22_*.png` (committed). Geometry is
+Latest review sheets: `renders/arthur/review_r8/01-22_*.png` (committed). Geometry is
 judged on untextured clay; materials have not been judged in this loop.
 
-**Approved by the judge:** skull, forehead, face length, jaw and chin, eye size and
-placement, pupils and gaze, upper lids, lower lids and bags, brows, nose front and
-profile, ear shape and placement, hair front silhouette, hair strand character, neck;
-overall proportions, torso and sweater hem, sleeves and cuffs, suspenders, shorts,
-legs, socks.
+**Approved by the judge:** every body row except the posed stance (proportions,
+shoulders, torso, collar, sleeves, suspenders, shorts, arms, hands, legs, socks, boots,
+back view); 17 of 22 head rows (all but cheeks, mouth, hair side/back, construction
+and overall identity, which follow from the first three).
 
-**Still rejected (exact changes in `review_r7.md`, top 5 first):**
+**Still rejected (exact changes in `review_r8.md`):**
 
-1. Lower face: a groove from each nose wing round the mouth makes a snout; lips ~1/4
-   eye ahead of the chin in profile; lower lip still a shelf in 3/4; pinched mouth
-   corners; drip bead at the end of the philtrum; a knob under the chin.
-2. Posed-figure skinning (rig rest pose, sheets 19-22): the front collar does not follow
-   the head tilt (pokes through the chin, neck shows); skin through the socks; hands cut
-   into the legs.
-3. Front collar: almost no roll at the front (the back roll is right).
-4. Shoulders and arms overcorrected to narrow: deltoids up and out ~20 px each side
-   (slope 20-25 degrees), elbows and cuffs out ~25 px, hands unchanged.
-5. Hands: one stray finger points backward; ball fingertips in back view; hands ~1/4
-   too narrow; thumb ~1/3 too short. Rest pose: feet out 10 degrees, belly back ~1/3
-   eye, hands in front of the thighs. Crown scalp patches; 1-2 more lace crossings.
+1. Rest pose (rig): hands ~60 px too high (use ~5 degrees shoulder flex, 0-5 elbow);
+   belly ~15 px too far forward (~5 degrees less lumbar arch or a 3-5 degree pelvis tuck).
+2. Skinning: neck/head mesh pokes through the sweater front when the neck bends; an
+   elbow dot through the right sleeve in the back view.
+3. Cheeks: a U-groove from the nose wings round the mouth still makes a muzzle block.
+4. Mouth: the crease reads as a slot with raised edges and fine ridges; wants one
+   arched incised line with a soft lower swell.
+5. Hair: scalp shows through the crown and back; add a thin hair-coloured scalp layer.
 
 ## Deliverables checklist
 
@@ -67,7 +63,7 @@ legs, socks.
 
 ## Known limitations (kept honest)
 
-* Not approved by the owner; the judge still rejects 13 rows.
+* Not approved by the owner; the judge still rejects 6 rows (round 8).
 * `build_arthur.py` builds its own procedural suspender straps from `landmarks.json`;
   the sculpted `suspenders.ply` is used by the review tools and the rig. Pick one before
   the final .blend (the sculpted one is what the judge approved).
