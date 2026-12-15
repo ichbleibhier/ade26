@@ -43,9 +43,9 @@ RADIUS = {"hips": 0.16, "spine_01": 0.17, "spine_02": 0.18, "spine_03": 0.17, "n
 
 # which bones may hold each clay part, and how soft the blend between them is
 PART_BONES = {
-    "head": (["head"], 0.02),
+    "head": (["head", "neck", "spine_03"], 0.02),
     "hair": (["head"], 0.02),
-    "body_skin": (["forearm.*", "hand.*", "finger.*", "thumb.*", "thigh.*", "shin.*"], 0.006),
+    "body_skin": (["upper_arm.*", "forearm.*", "hand.*", "finger.*", "thumb.*", "thigh.*", "shin.*"], 0.006),
     "sweater": (["spine_01", "spine_02", "spine_03", "neck", "head", "clavicle.*", "upper_arm.*", "forearm.*"], 0.05),
     "shorts": (["hips", "spine_01", "thigh.*"], 0.03),
     "socks": (["shin.*"], 0.012),     # same bone as the leg skin inside them: no skin through the sock
@@ -278,6 +278,20 @@ def collar_weights(W, P, names, share=0.5, span=0.09):
     return W / W.sum(1, keepdims=True)
 
 
+def head_weights(P, names):
+    """head.ply carries the neck column down to z 0.70. Above the jaw it is the head bone; below
+    it blends through the neck bone into the chest, so a forward-bent neck stays inside the
+    sweater instead of pushing a skin patch through its front."""
+    t = np.clip((P[:, 2] - 0.72) / 0.10, 0, 1)
+    t = t * t * (3 - 2 * t)
+    mid = 0.5 * np.sin(np.pi * t)
+    W = np.zeros((len(P), len(names)), np.float32)
+    W[:, names.index("head")] = t
+    W[:, names.index("neck")] = (1 - t) * (0.25 + mid)
+    W[:, names.index("spine_03")] = (1 - t) * (0.75 - mid)
+    return W / W.sum(1, keepdims=True)
+
+
 def skin(obj, rig, part):
     pats, tau = PART_BONES[part]
     names = [n for n in _expand(pats) if n in rig.data.bones]
@@ -285,7 +299,10 @@ def skin(obj, rig, part):
     P = np.empty(len(me.vertices) * 3, dtype=np.float64)
     me.vertices.foreach_get("co", P)
     P = P.reshape(-1, 3)
-    W = capsule_weights(P, *_bone_segments(rig, names), tau)
+    if part == "head":
+        W = head_weights(P, names)
+    else:
+        W = capsule_weights(P, *_bone_segments(rig, names), tau)
     if SMOOTH.get(part):
         W = smooth_weights(W, me, SMOOTH[part])
     if part == "sweater":

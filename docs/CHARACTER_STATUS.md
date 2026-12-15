@@ -22,30 +22,30 @@ shot work starts. Record it here: date, what was approved, by whom.
 | 5 | 15 | 5 | `review_r5.md` |
 | 6 | 13 (bags reopened) | 5 | `review_r6.md` |
 | 7 | 16 | 7 | `review_r7.md` |
-| 8 | 17 | 13 | `review_r8.md` (latest; read in full) |
+| 8 | 17 | 13 | `review_r8.md` |
+| 9 | 16 (hair front newly rejected) | 14 | `review_r9.md` (latest; read in full) |
 
 Counts are row verdicts from the judge, not a similarity score.
 
-## State after round 8 (2026-12-14)
+## State after round 9 (2026-12-14)
 
-Latest review sheets: `renders/arthur/review_r8/01-22_*.png` (committed). Geometry is
-judged on untextured clay; materials have not been judged in this loop.
+Latest review sheets: `renders/arthur/review_r9/01-22_*.png` (committed). Geometry is
+judged on untextured clay; materials have not been judged in this loop. The owner was
+sent a review pack of these sheets and is giving notes; owner notes override the judge.
 
-**Approved by the judge:** every body row except the posed stance (proportions,
-shoulders, torso, collar, sleeves, suspenders, shorts, arms, hands, legs, socks, boots,
-back view); 17 of 22 head rows (all but cheeks, mouth, hair side/back, construction
-and overall identity, which follow from the first three).
+**Approved by the judge:** every body row, including the rigged rest pose (19-22);
+16 of 22 head rows.
 
-**Still rejected (exact changes in `review_r8.md`):**
+**Still rejected (exact changes in `review_r9.md`):**
 
-1. Rest pose (rig): hands ~60 px too high (use ~5 degrees shoulder flex, 0-5 elbow);
-   belly ~15 px too far forward (~5 degrees less lumbar arch or a 3-5 degree pelvis tuck).
-2. Skinning: neck/head mesh pokes through the sweater front when the neck bends; an
-   elbow dot through the right sleeve in the back view.
-3. Cheeks: a U-groove from the nose wings round the mouth still makes a muzzle block.
-4. Mouth: the crease reads as a slot with raised edges and fine ridges; wants one
-   arched incised line with a soft lower swell.
-5. Hair: scalp shows through the crown and back; add a thin hair-coloured scalp layer.
+1. Mouth: a row of small beads along the upper edge and a second edge below the line;
+   wants one smooth dark incision, at most ~1/12 eye wide (keep the arch and faded ends).
+2. Cheeks: a fold from the bag corner to the jaw corner in 3/4, two vertical ridges in
+   profile, a notch at each jaw corner.
+3. Hair front: the new scalp mat brings hair colour down to ~1/4 eye above the brows;
+   keep it at least 1 eye above them in the centre, ~1/2 eye at the temples.
+4. Hair side/back: a lighter headband strip; hard mat edges at the nape and over the ears.
+5. Construction: the mouth beads, mat edges, a kink in the left ear's lower rim.
 
 ## Deliverables checklist
 
@@ -63,7 +63,7 @@ and overall identity, which follow from the first three).
 
 ## Known limitations (kept honest)
 
-* Not approved by the owner; the judge still rejects 6 rows (round 8).
+* Not approved by the owner; the judge still rejects 6 head rows (round 9).
 * `build_arthur.py` builds its own procedural suspender straps from `landmarks.json`;
   the sculpted `suspenders.ply` is used by the review tools and the rig. Pick one before
   the final .blend (the sculpted one is what the judge approved).

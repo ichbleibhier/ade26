@@ -42,8 +42,8 @@ PROFILE = np.array([
     (0.760, 0.087, -0.158, -0.012),   #     no lip mass jutting ahead of the chin)
     (0.780, 0.092, -0.156, 0.018),
     (0.800, 0.093, -0.150, 0.038),
-    (0.822, 0.098, -0.128, 0.052),
-    (0.846, 0.095, -0.124, 0.058),
+    (0.822, 0.098, -0.142, 0.052),   # r9: cheeks carried forward into the lower face (the
+    (0.846, 0.095, -0.133, 0.058),   #     2 cm step back above the mouth read as a muzzle groove)
     (0.872, 0.091, -0.119, 0.062),
     (0.898, 0.087, -0.114, 0.064),
     (0.930, 0.092, -0.108, 0.063),
@@ -235,16 +235,18 @@ def head_parts(E):
     # with a pressed corner dimple. Surface noise is masked off round the mouth (MOUTH_C)
     # so the crease depth cannot flicker along its length (that made it look jagged).
     xf = np.linspace(xs[0], xs[-1], 17)
-    zf = np.interp(xf, xs, zs)
+    zf = np.interp(xf, xs, zs) + 0.0065 * (1 - (xf / hw) ** 2)   # r9: arched frown, corners kept
     ll = ellipsoid(front_pt(base, 0.0, mz - 0.0062, 0.0004), (hw * 0.55, 0.0022, 0.0026))   # r6: ~1/6 eye, pulled back
     ul = ellipsoid(front_pt(base, 0.0, mz + 0.0045, 0.006), (hw * 0.62, 0.006, 0.005))   # mask only
-    head = union(head, ll, k=0.022, ) if E["open"] > 0 else head   # r7: no lower-lip shelf on the neutral face (reference: a line, no pad)
+    ll = ellipsoid(front_pt(base, 0.0, mz - 0.0055, 0.0022), (hw * 0.7, 0.004, 0.0045))   # ~2 mm proud
+    head = union(head, ll, k=0.025) if E["open"] > 0 else head   # r9: any swell read as a pad/pout; neutral is a line only
     roll = np.sin(np.linspace(0.12, np.pi - 0.12, 17))
     # wide shallow crease: a fat tube centred OUTSIDE the surface cuts ~1.5-2 mm deep and
     # ~7 mm wide, so it is smooth (resolvable) without reading as an incised groove
-    pts = [front_pt(head, x, z + 0.0008, -0.0022) for x, z in zip(xf, zf)]
-    groove = tube(pts, list(0.0018 + 0.0017 * roll + E["open"] * 0.5 * roll), k=0.005)   # r4: shallow crease, no duck-bill notch
-    head = subtract(head, groove, k=0.004)
+    ins = 0.0006 - 0.0024 * (1 - roll)   # ends fade out (no corner notch)   # r9: centre inside the surface (steep walls), ends shallow
+    pts = [front_pt(head, x, z + 0.0008, i) for x, z, i in zip(xf, zf, ins)]
+    groove = tube(pts, list(0.0016 + 0.0010 * roll + E["open"] * 0.5 * roll), k=0.004)   # r9: one incised line
+    head = subtract(head, groove, k=0.0012)   # r9: small k (a large one raised rims)
     # shallow philtrum crease from the nose to the upper lip (reference close-up)
     # starts below the nose, ends above the lip
     phil = tube([front_pt(head, 0.004, 0.79, -0.0006), front_pt(head, 0.003, mz + 0.024, -0.0006)],   # r6: stops ~1/8 eye above the lip
@@ -551,6 +553,14 @@ def hair_parts(E):
     # r2: no visible cap; the strands root straight into the scalp (the cap showed as a
     # brown patch with a hard edge from every view)
     empty = lambda p: np.full(len(p), 1.0)  # noqa: E731
+    # r9: hair-coloured scalp mat (~1/10 eye) under the strands: crown, sides and back.
+    # It starts ~1.2 cm behind the front hairline (hidden under the front strands, so the
+    # forehead keeps its clean edge) and fades in over 2.5 cm, so it never ends in a ledge.
+    def mat(p):
+        phi = np.arctan2(p[:, 0], -p[:, 1])
+        zone = p[:, 2] - (hairline_z(p) + 0.012 * np.clip(np.cos(phi), 0, 1))
+        t = 0.0055 * np.clip(zone / 0.025, 0.0, 1.0)
+        return smax(hb(p) - t + 0.0004, -zone - 0.004 + 0.004 * NZH(p, 40.0), 0.006)
     # r8: crown patch (pale scalp showed inside the crown hair, review r7)
     # (own generator, so the approved strands after this keep their random draws)
     rc = np.random.default_rng(RNG_SEED + 808)
@@ -558,4 +568,4 @@ def hair_parts(E):
         ph = 180 + rc.uniform(-40, 40)
         to_tip(ph, rc.uniform(8, 26), ph + rc.uniform(-10, 10), rc.uniform(30, 60), rc.uniform(1.0, 1.2),
                rc.uniform(0.0032, 0.004), 0)
-    return empty, locals_, noise, masks, ((-0.33, -0.28, 0.8), (0.33, 0.27, 1.13))
+    return mat, locals_, noise, masks, ((-0.33, -0.28, 0.8), (0.33, 0.27, 1.13))

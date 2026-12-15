@@ -230,8 +230,8 @@ def pose_curl(rig):
 
 
 # degrees; tuned against renders/arthur/refcrops/ref_side.png (review r6 "Stance / posture")
-REST = dict(spine_01=-3.0, spine_02=7.0, spine_03=6.0, shoulder_x=10.0, elbow=10.0, shoulder_roll=8.0, neck=5.0, head_up=10.0,
-            knee=5.0, toe_out=16.0, cancel=0.5)
+REST = dict(spine_01=-8.0, spine_02=12.0, spine_03=6.0, shoulder_x=4.0, elbow=2.0, shoulder_roll=8.0, neck=5.0, head_up=10.0,
+            knee=5.0, toe_out=16.0, cancel=0.5, tuck=0.012)
 
 
 def plant_feet(rig, floor=0.0):
@@ -263,6 +263,9 @@ def pose_rest(rig):
     for kv in filter(None, os.environ.get("ARTHUR_REST", "").split(",")):
         k, v = kv.split("=")
         r[k] = float(v)
+    move(rig, "hips", (0, r["tuck"], 0))     # tuck pelvis + belly back (+y is backwards)...
+    for s_ in ("L", "R"):
+        move(rig, f"thigh.{s_}", (0, -r["tuck"], 0))   # ...while the legs stay under the figure
     rot(rig, "spine_01", X, r["spine_01"])     # negative: lumbar extension removed, belly back
     rot(rig, "spine_02", X, r["spine_02"])
     rot(rig, "spine_03", X, r["spine_03"])

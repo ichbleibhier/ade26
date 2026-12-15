@@ -76,17 +76,20 @@ def blender_main():
         colour(o, rgb)
         parts[RIG_KEY.get(name, name)] = o
 
-    # bead eyes: a white ball and a dark pupil bead on its -Y (gaze) side; both aimed by the rig
+    # eyes exactly as head_compare.eye_beads: eyeball at landmarks "eyes" (already world) with
+    # "eye_radius"; pupil sphere r 0.016*S sat nearly flush along the gaze, at S*(EYE_R-0.016+0.0018)
     import bmesh
     eyes = []
     r = L["eye_radius"]
+    S = L["head_scale"]
+    g = Vector(L["gaze"]).normalized()
+    off = S * (r / S - 0.016 + 0.0018)
     for side, c in L["eyes"].items():
-        for kind, rad, dy, rgb in (("eye", r, 0.0, (0.86, 0.83, 0.76, 1.0)),
-                                   ("pupil", r * 0.5, -r * 0.75, (0.04, 0.03, 0.03, 1.0))):
+        for kind, rad, d, rgb in (("eye", r, Vector((0, 0, 0)), (0.86, 0.83, 0.76, 1.0)),
+                                  ("pupil", 0.016 * S, g * off, (0.04, 0.03, 0.03, 1.0))):
             bm = bmesh.new()
-            bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=12, radius=rad)
-            for v in bm.verts:
-                v.co.y += dy
+            bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=16, radius=rad)
+            bmesh.ops.translate(bm, vec=d, verts=bm.verts)
             me = bpy.data.meshes.new(f"{kind}_{side}")
             bm.to_mesh(me)
             bm.free()
@@ -100,7 +103,9 @@ def blender_main():
             eyes.append(e)
     bpy.context.view_layer.update()
 
-    rig = RIG.build_rig(L, root, parts, [], eyes, coll)
+    rig = RIG.build_rig(L, root, parts, [], [], coll)
+    for e in eyes:      # follow the head bone; no aim constraint, the gaze is baked into the pupil offset
+        RIG.bone_parent(e, rig, "head")
     poses.POSES[pose][0]  # KeyError early if unknown
     RIG.reset_pose(rig)
     poses.POSES[pose][0](rig)
@@ -144,6 +149,8 @@ def blender_main():
             shoot(os.path.join(out, "pose_close"), k + "_front", c, d, 0)
             shoot(os.path.join(out, "pose_close"), k + "_threeq", c, d, 35)
             shoot(os.path.join(out, "pose_close"), k + "_side", c, d, 90)
+        shoot(os.path.join(out, "pose_close"), "elbows_back", (0, 0.0, 0.5), 0.9, 180)
+        shoot(os.path.join(out, "pose_close"), "elbows_threeq_back", (0, 0.0, 0.5), 0.9, 215)
     # numbers for the log
     dg = bpy.context.evaluated_depsgraph_get()
     for o in bpy.data.objects:
