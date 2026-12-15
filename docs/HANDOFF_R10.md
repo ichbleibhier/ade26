@@ -10,9 +10,9 @@ LOOK at docs/reference/page01_img0.png (the approved concept art; it is the targ
 
 * Render PC: Windows 11, RTX 3060 12 GB (also drives the display; it hard-froze once under
   GPU overload), 32 GB RAM. Blender 5.3.1 portable:
-  `C:\Users\ferby\Blender\blender-5.3.1-windows-x64\blender.exe` (run `-b --factory-startup -P script -- args`).
+  `%USERPROFILE%\Blender\blender-5.3.1-windows-x64\blender.exe` (run `-b --factory-startup -P script -- args`).
 * **Work tree: `E:\ade26_arthur`, branch `claude/arthur-r10`** (moved off C: because C: is full).
-  `C:\Users\ferby\Downloads\ade26` is a different checkout used by another session
+  `%USERPROFILE%\Downloads\ade26` is a different checkout used by another session
   (branch `claude/apartment-set`): never touch it.
 * **C: drive is nearly full (~1-2 GB free, it hit 0 once).** Write nothing large to C:.
   Set TEMP/TMP to `E:\tools3d\tmp` for heavy Python jobs. Ask the owner to free space on C:.
@@ -60,7 +60,7 @@ LOOK at docs/reference/page01_img0.png (the approved concept art; it is the targ
     `python tools/review/r10_sheets.py OUT part.ply ... --landmarks eyes.json --mode head|full|both`.
   - Image-to-3D with Tencent Hunyuan3D-2 (owner-approved downloads), installed at E:\tools3d
     (venv `E:\tools3d\venv`, code commit f8db6309, weights in `E:\tools3d\hy3dgen_models`,
-    `HF_HUB_OFFLINE=1`, `C:\Users\ferby\tools3d` is a junction to E:). Models on disk:
+    `HF_HUB_OFFLINE=1`, `%USERPROFILE%\tools3d` is a junction to E:). Models on disk:
     mini-turbo (single image), 2mv-turbo (multi-view), full v2-0 and full 2mv (40-50 steps).
     Scripts: `E:\tools3d\work\infer.py`, `infer_mv.py` (mv uses a patched recenter to keep scale).
     **LICENCE NOT CLEARED:** Tencent Hunyuan community licence (reported as restrictive; may exclude
