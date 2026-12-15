@@ -12,3 +12,6 @@ desktop.ini
 /renders/arthur/lanes_*/
 /renders/arthur/review_*/
 /renders/arthur/head_preview_latest.png
+
+# Packed .blend archives are over the GitHub 100 MB file limit; shipped in delivery packages instead.
+/assets/blender/archive/

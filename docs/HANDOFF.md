@@ -33,7 +33,7 @@ files above; `review_r7.md` gives them everything they need.
   **ask the owner before pushing**. The owner wants the model "very premium" and
   "absolutely perfect" against the reference, cleaned up every iteration (no jaggies,
   crumbs, gaps), and judged by an independent reviewer that says exactly what to change.
-* Worktree: on the render PC this branch is checked out at `Downloads\ade26_arthur`
+* Worktree: on the render PC this branch is checked out at `E:\ade26_arthur` (moved off the full C: drive)
   (a git worktree). `Downloads\ade26` is on `claude/apartment-set`, owned by another
   session: do not touch it.
 

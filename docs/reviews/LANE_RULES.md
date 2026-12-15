@@ -1,6 +1,6 @@
 # Rules for lane agents (all rounds)
 
-* Work ONLY in the worktree `%USERPROFILE%\Downloads\ade26_arthur` (branch
+* Work ONLY in the worktree `E:\ade26_arthur` (branch
   claude/arthur-v2-iteration). Never touch `%USERPROFILE%\Downloads\ade26` (another
   session owns it). Do not commit, push, or switch branches. The lead commits.
 * Edit only the files your lane owns (listed in your task). Do not edit
