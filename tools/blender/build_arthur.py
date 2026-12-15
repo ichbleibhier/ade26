@@ -10,9 +10,20 @@ Options:
   --expr NAME        use replacement face meshes from assets/meshes/arthur/expr_NAME
   --samples N        Cycles samples (default 192)
   --res-pct P        resolution percentage (default 100)
-  --no-disp          bump only, no adaptive displacement (fast previews)
+  --no-disp          bump only, no true displacement (fast previews)
+  --adaptive         add Cycles adaptive subdivision on top of true displacement.
+                     OFF by default: on 2026-12-13 a 180 mm macro with 5 levels at 1 px
+                     dicing hard-froze the render PC (RTX 3060 12 GB, also drives the
+                     display). Only use it on full-figure views, with --max-subdiv <= 2,
+                     and watch nvidia-smi; see docs/HANDOFF.md "Render safety".
+  --max-subdiv N     adaptive subdivision level cap (default 2)
+  --dice PX          adaptive dicing rate in pixels (default 2.0; lower = finer = more memory)
   --out DIR          render folder under renders/ (default arthur/v2)
-  --save             save assets/blender/arthur_character.blend
+  --rig              build the armature, skin every part, run the rig self-test
+  --faces            also load every sculpted expression face (head + hair) for the
+                     replacement-face swap (head bone property "face"); implies --rig
+  --pose NAME        pose for the cinematic tests (see poses.py); implies --rig
+  --save             save assets/blender/arthur_character.blend (packed, editable)
 """
 import json
 import math
@@ -27,6 +38,7 @@ from mathutils.bvhtree import BVHTree
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import clay_materials as CM  # noqa: E402
+import rig_arthur as RIG  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 MESH_DIR = os.path.join(ROOT, "assets", "meshes", "arthur")
@@ -41,11 +53,12 @@ PARTS = (("head", "skin"), ("hair", "hair"), ("body_skin", "skin"), ("sweater", 
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     a = {"render": "", "light": "technical", "expr": "neutral", "samples": 192, "res_pct": 100,
-         "disp": True, "out": "arthur/v2", "save": False}
+         "disp": True, "adaptive": False, "dice": 2.0, "max_subdiv": 2, "out": "arthur/v2", "save": False,
+         "rig": False, "faces": False, "pose": ""}
     i = 0
     while i < len(argv):
         k = argv[i]
-        if k in ("--render", "--light", "--expr", "--out"):
+        if k in ("--render", "--light", "--expr", "--out", "--pose"):
             a[k[2:]] = argv[i + 1]; i += 1
         elif k == "--samples":
             a["samples"] = int(argv[i + 1]); i += 1
@@ -53,8 +66,18 @@ def parse_args():
             a["res_pct"] = int(argv[i + 1]); i += 1
         elif k == "--no-disp":
             a["disp"] = False
+        elif k == "--adaptive":
+            a["adaptive"] = True
+        elif k == "--max-subdiv":
+            a["max_subdiv"] = int(argv[i + 1]); i += 1
+        elif k == "--dice":
+            a["dice"] = float(argv[i + 1]); i += 1
         elif k == "--save":
             a["save"] = True
+        elif k == "--rig":
+            a["rig"] = True
+        elif k == "--faces":
+            a["faces"] = a["rig"] = True
         i += 1
     return a
 
@@ -71,15 +94,21 @@ def smooth_all(me):
         p.use_smooth = True
 
 
-def add_adaptive(obj, enabled, adaptive=False):
-    """True displacement runs on the dense sculpted vertices (~0.3 mm real spacing).
-    Adaptive subdivision on top ran out of memory on the 8 GB GPU, so it is opt-in."""
-    if not (enabled and adaptive):
+ADAPTIVE = [False]
+
+
+def add_adaptive(obj, enabled):
+    """True displacement runs on the dense sculpted vertices (~0.3 mm real spacing);
+    Cycles adaptive subdivision dices them further where the camera is close, so dents,
+    prints and knit change the silhouette. Opt-in (--adaptive): it ran out of memory on
+    the 8 GB laptop and froze the 12 GB desktop on a macro view at 5 levels / 1 px."""
+    if not (enabled and ADAPTIVE[0]):
         return
     m = obj.modifiers.new("clay_displacement", "SUBSURF")
     m.levels = 0
     m.render_levels = 2
     m.use_adaptive_subdivision = True
+    m.adaptive_space = "PIXEL"
     m.adaptive_pixel_size = 2.0
 
 
@@ -364,7 +393,7 @@ GROUPS = {
 GROUPS["all"] = GROUPS["turnaround"] + GROUPS["face"] + GROUPS["material"]
 
 
-def setup_render(samples, res_pct):
+def setup_render(samples, res_pct, dice=2.0, max_subdiv=2):
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
     prefs = bpy.context.preferences.addons["cycles"].preferences
@@ -380,10 +409,11 @@ def setup_render(samples, res_pct):
         except TypeError:
             continue
     sc.cycles.samples = samples
-    # 8 GB laptop GPU: the sculpted meshes are already ~0.3 mm (real) per edge, so a
-    # couple of adaptive levels is all the displacement needs
-    sc.cycles.max_subdivisions = 3
-    sc.cycles.dicing_rate = 1.0
+    # the sculpted meshes are already ~0.3 mm (real) per edge, so true displacement works
+    # without adaptive subdivision. If --adaptive is used, keep the level cap low: each
+    # level multiplies triangles by 4 and the dicing happens in system RAM first.
+    sc.cycles.max_subdivisions = max_subdiv
+    sc.cycles.dicing_rate = dice
     sc.cycles.offscreen_dicing_scale = 8.0
     sc.cycles.adaptive_threshold = 0.01
     sc.cycles.use_denoising = True
@@ -419,7 +449,7 @@ def render_view(name, root, cam_coll, out_dir, light):
 
 
 # ---------------------------------------------------------------- build
-def build(expr="neutral", light="technical", disp=True):
+def build(expr="neutral", light="technical", disp=True, rig=False, faces=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     expr_dir = MESH_DIR if expr == "neutral" else os.path.join(MESH_DIR, f"expr_{expr}")
     with open(os.path.join(expr_dir, "landmarks.json")) as fh:
@@ -442,19 +472,48 @@ def build(expr="neutral", light="technical", disp=True):
     for name, mat in PARTS:
         d = expr_dir if name in ("head", "hair") and expr != "neutral" else MESH_DIR
         objs[name] = import_part(os.path.join(d, f"{name}.ply"), name, mats[mat], ch, root, disp)
-    add_eyes(L, mats["eye"], ch, root)
-    add_suspenders(L, bvh_of([objs["sweater"], objs["shorts"]]), mats, ch, root, disp)
+    eyes = add_eyes(L, mats["eye"], ch, root)
+    straps = add_suspenders(L, bvh_of([objs["sweater"], objs["shorts"]]), mats, ch, root, disp)
     (light_technical if light == "technical" else light_cinematic)(setc, mats)
-    return root, camc
+    if rig:
+        bpy.context.view_layer.update()
+        face_objs = {expr: [objs["head"], objs["hair"]]}
+        if faces:
+            for e in RIG.FACES:
+                d = os.path.join(MESH_DIR, f"expr_{e}") if e != "neutral" else MESH_DIR
+                if e == expr or not os.path.exists(os.path.join(d, "head.ply")):
+                    continue
+                face_objs[e] = [import_part(os.path.join(d, f"{n}.ply"), f"{n}_{e}", mats[m], ch, root, disp)
+                                for n, m in (("head", "skin"), ("hair", "hair"))]
+        parts = {k: v for k, v in objs.items() if k not in ("head", "hair")}
+        parts["head"] = [o for v in face_objs.values() for o in v if o.name.startswith("Arthur_head")]
+        parts["hair"] = [o for v in face_objs.values() for o in v if o.name.startswith("Arthur_hair")]
+        parts["suspender"] = [o for o in straps if o.name.startswith("Arthur_suspender_")]
+        extras = [o for o in straps if not o.name.startswith("Arthur_suspender_")]
+        r = RIG.build_rig(L, root, parts, extras, eyes, ch)
+        RIG.add_face_swap(r, face_objs)
+        r.pose.bones["head"]["face"] = RIG.FACES.index(expr)
+        fails = RIG.test_rig(r, [o for v in parts.values() for o in (v if isinstance(v, list) else [v])])
+        if fails:
+            print("RIG TEST FAILED")
+        return root, camc, r
+    return root, camc, None
 
 
 def main():
     a = parse_args()
     EXPR_NAME[0] = a["expr"]
-    root, camc = build(a["expr"], a["light"], a["disp"])
-    setup_render(a["samples"], a["res_pct"])
+    ADAPTIVE[0] = a["adaptive"]
+    if a["pose"]:
+        a["rig"] = True
+    root, camc, rig = build(a["expr"], a["light"], a["disp"], a["rig"], a["faces"])
+    setup_render(a["samples"], a["res_pct"], a["dice"], a["max_subdiv"])
+    if a["pose"]:
+        import poses
+        poses.apply(a["pose"], rig, root, camc, CM, sys.modules[__name__])
     if a["save"]:
         os.makedirs(os.path.dirname(BLEND_OUT), exist_ok=True)
+        bpy.ops.file.pack_all()
         bpy.ops.wm.save_as_mainfile(filepath=BLEND_OUT, compress=True)
         print("saved", BLEND_OUT)
     if a["render"]:

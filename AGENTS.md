@@ -1,7 +1,14 @@
 # Working rules for every agent (Claude, Codex, others)
 
-This repo is shared by several AI agents and the owner. Read this file, then
-`docs/CHARACTER_STATUS.md` and `docs/PRODUCTION_PLAN.md`, before changing anything.
+This repo is shared by several AI agents and the owner. A new lead starts with
+`docs/HANDOFF.md`. Everyone reads this file, then `docs/CHARACTER_STATUS.md` and
+`docs/PRODUCTION_PLAN.md`, before changing anything.
+
+* **Cost policy:** pick the model per action. Opus only where judgement decides quality,
+  Sonnet for well-specified work, Haiku for trivial jobs; quality wins when they
+  conflict. Details: `docs/HANDOFF.md` section 6.
+* **Render safety:** one Blender render at a time on the render PC; adaptive subdivision
+  is opt-in after it froze the PC. Details: `docs/HANDOFF.md` section 2.
 
 ## Authority
 

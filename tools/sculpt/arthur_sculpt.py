@@ -49,23 +49,23 @@ BOOT_TOP = 0.162
 EXPRESSIONS = {
     #  lid: drop for R/L lids (more negative = heavier); brow_in/out: lift of the brow ends;
     #  corner/centre: mouth shape; width: mouth width scale; open: mouth opening; gaze target
-    "neutral":      dict(lid=(-0.0124, -0.0113), brow_in=0.0, brow_out=0.0, corner=-0.0045,
+    "neutral":      dict(lid=(-0.0159, -0.0148), brow_in=0.0, brow_out=0.0, corner=-0.0045,
                          centre=0.0, width=1.0, open=0.0, gaze=(-0.35, -1.0, 1.05)),
-    "determined":   dict(lid=(-0.0075, -0.007), brow_in=-0.008, brow_out=0.002, corner=-0.002,
+    "determined":   dict(lid=(-0.0110, -0.0105), brow_in=-0.008, brow_out=0.002, corner=-0.002,
                          centre=-0.001, width=0.9, open=0.0, gaze=(0.0, -1.0, 0.95)),
-    "exertion":     dict(lid=(-0.004, -0.006), brow_in=-0.006, brow_out=-0.004, corner=0.002,
+    "exertion":     dict(lid=(-0.0075, -0.0095), brow_in=-0.006, brow_out=-0.004, corner=0.002,
                          centre=0.0, width=1.25, open=0.006, gaze=(0.1, -1.0, 1.1)),
-    "disappointed": dict(lid=(-0.0125, -0.012), brow_in=0.006, brow_out=-0.004, corner=-0.007,
+    "disappointed": dict(lid=(-0.0160, -0.0155), brow_in=0.006, brow_out=-0.004, corner=-0.007,
                          centre=0.001, width=0.95, open=0.0, gaze=(0.0, -1.0, 0.55)),
-    "confused":     dict(lid=(-0.006, -0.0105), brow_in=0.004, brow_out=0.006, corner=-0.003,
+    "confused":     dict(lid=(-0.0095, -0.0140), brow_in=0.004, brow_out=0.006, corner=-0.003,
                          centre=0.0, width=0.85, open=0.002, gaze=(-0.5, -1.0, 0.95)),
-    "frustrated":   dict(lid=(-0.0098, -0.0098), brow_in=-0.009, brow_out=0.0, corner=-0.006,
+    "frustrated":   dict(lid=(-0.0133, -0.0133), brow_in=-0.009, brow_out=0.0, corner=-0.006,
                          centre=0.002, width=1.05, open=0.0, gaze=(0.3, -1.0, 0.85)),
-    "realization":  dict(lid=(-0.0035, -0.003), brow_in=0.009, brow_out=0.006, corner=-0.001,
+    "realization":  dict(lid=(-0.0070, -0.0065), brow_in=0.009, brow_out=0.006, corner=-0.001,
                          centre=0.0, width=0.8, open=0.004, gaze=(0.0, -1.0, 0.9)),
-    "satisfied":    dict(lid=(-0.0115, -0.0108), brow_in=0.002, brow_out=0.001, corner=0.0015,
+    "satisfied":    dict(lid=(-0.0150, -0.0143), brow_in=0.002, brow_out=0.001, corner=0.0015,
                          centre=0.0, width=1.05, open=0.0, gaze=(-0.2, -1.0, 0.85)),
-    "smile":        dict(lid=(-0.0112, -0.0102), brow_in=0.003, brow_out=0.002, corner=0.0035,
+    "smile":        dict(lid=(-0.0147, -0.0137), brow_in=0.003, brow_out=0.002, corner=0.0035,
                          centre=0.0005, width=1.1, open=0.0, gaze=(-0.15, -1.0, 0.9)),
 }
 EXPR = dict(EXPRESSIONS["neutral"])
@@ -113,9 +113,9 @@ def head_parts():
         c = np.array(EYE_C[side])
         out = -1 if side == "R" else 1
         n = norm((0.3 * out, 0.5, 1.0))
-        lid = intersect(sphere(c, EYE_R + 0.0098),
+        lid = intersect(sphere(c, EYE_R + 0.0112),   # thick, heavy upper lid
                         lambda p, c=c, n=n, d=E["lid"][i]: -((p - c) @ n - d), k=0.003)
-        fold = intersect(sphere(c + (0, 0.0, 0.003), EYE_R + 0.0155),
+        fold = intersect(sphere(c + (0, 0.0, 0.003), EYE_R + 0.0172),
                          lambda p, c=c, n=n, d=E["lid"][i]: -((p - c) @ n - (d + 0.0105)), k=0.004)
         lids += [lid, fold]
         lower = tube([c + (-0.026 * out, -0.006, -0.012), c + (0, -0.016, -0.027),
@@ -229,7 +229,7 @@ def hair_parts():
     cap = intersect(cap, lambda p: -(p[:, 1] + 0.105 - 0.4 * (p[:, 2] - 0.9)), k=0.006)  # hairline
     locals_ = []
     n_strands = 0
-    while n_strands < 86:
+    while n_strands < 112:
         th = np.radians(rng.uniform(0, 78))
         ph = rng.uniform(-np.pi, np.pi)
         front = -np.sin(ph)      # +1 toward camera (-Y)
@@ -243,22 +243,24 @@ def hair_parts():
         if root[2] < 0.885:
             continue
         nrm = gradient(hb, root)
-        ln = rng.uniform(0.045, 0.11) * (0.55 if th < np.radians(30) else 1.0)
+        ln = rng.uniform(0.055, 0.125) * (0.65 if th < np.radians(30) else 1.0)
         lateral = np.array((nrm[0], nrm[1], 0.0))
-        out = norm(nrm * 0.4 + lateral * 1.6 + np.array((0, 0.75, rng.uniform(-0.15, 0.3))) + rng.normal(0, 0.35, 3))
+        # splay: mostly sideways and up out of the crown, less swept back
+        out = norm(nrm * 0.7 + lateral * 2.2 + np.array((0, 0.35, rng.uniform(0.0, 0.45))) + rng.normal(0, 0.35, 3))
         flop = front > 0.3 and th > np.radians(28) and rng.random() < 0.55
         pts = [root - nrm * 0.006, root + nrm * 0.004]
         p = root + nrm * 0.004
         d = out
         seg = 7
         for i in range(seg):
-            d = norm(d + rng.normal(0, 0.42, 3) * 0.6 + np.array((0, 0, -0.5 if flop else -0.16)) * (i / seg))
+            d = norm(d + rng.normal(0, 0.42, 3) * 0.6 + np.array((0, 0, -0.5 if flop else -0.1)) * (i / seg))
             p = p + d * ln / seg
             pts.append(p.copy())
-        r0 = rng.uniform(0.0042, 0.0066)
-        radii = [r0 * 1.9, r0 * 1.35] + [r0 * (1.0 - 0.45 * i / seg) * rng.uniform(0.85, 1.15)
-                                          for i in range(seg)]
-        radii[-1] = max(radii[-1], 0.0028)          # blunt, imperfect ends
+        # thin hand-rolled strands (reference: spaghetti-thin, not dreadlock-thick)
+        r0 = rng.uniform(0.0029, 0.0043)
+        radii = [r0 * 1.8, r0 * 1.3] + [r0 * (1.0 - 0.4 * i / seg) * rng.uniform(0.85, 1.15)
+                                         for i in range(seg)]
+        radii[-1] = max(radii[-1], 0.0021)          # blunt, imperfect ends
         locals_.append(Local.tube("union", pts, radii, k=0.0035))
         n_strands += 1
 
@@ -282,6 +284,9 @@ def hair_parts():
 
 
 # ============================================================= HANDS + LIMB SKIN
+HAND_JOINTS = {}     # filled by hand(): finger joint positions for the rig (landmarks.json)
+
+
 def hand(side, var):
     """Huge, heavy hand hanging beside the thigh, palm facing back-inward."""
     out = -1 if side == "R" else 1
@@ -325,8 +330,13 @@ def hand(side, var):
         nR = np.stack([norm(np.cross(dors, d2)) @ M, d2 @ M, dors @ M])
         nails.append(ellipsoid(to(nc), (r * 0.6, r * 0.72, 0.0022), nR))
         joint_creases.append(torus(to(m - dors * 0.0), r * 1.0, 0.0011, (d1 + d2) @ M))
+        HAND_JOINTS.setdefault(side, {}).setdefault("fingers", []).append(
+            [np.round(to(q), 5).tolist() for q in (b, m, t)])
     thumb = tube([to((0.062, 0.03, 0.03)), to((0.097, 0.048, 0.083)), to((0.1, 0.07, 0.128))],
                  [0.034, 0.031, 0.027], k=0.008)
+    HAND_JOINTS[side]["thumb"] = [np.round(to(q), 5).tolist() for q in
+                                  ((0.062, 0.03, 0.03), (0.097, 0.048, 0.083), (0.1, 0.07, 0.128))]
+    HAND_JOINTS[side]["palm_end"] = np.round(to((0.0, 0.0, 0.118)), 5).tolist()
     thumb_d = norm((0.003, 0.022, 0.045))
     thumb_dors = norm((1.0, -0.4, 0.0))
     nails.append(ellipsoid(to(np.array((0.1, 0.07, 0.128)) + thumb_dors * 0.022),
@@ -336,8 +346,18 @@ def hand(side, var):
     def f(p):
         b = base(p)
         d = smin(b, thumb(p), 0.018)
-        for g in fingers:
-            d = np.minimum(d, smin(b, g(p), 0.014))
+        fd = [smin(b, g(p), 0.014) for g in fingers]
+        for g in fd:
+            d = np.minimum(d, g)
+        # pressed grooves between neighbouring fingers: where two fingers are about
+        # equally close, push the surface in (a clay tool line), but only past the
+        # knuckles so the back of the hand stays one fused lump
+        along = (p - W) @ Wd
+        past = np.clip((along - 0.128) / 0.02, 0, 1)
+        for a_, b_ in zip(fd[:-1], fd[1:]):
+            gap = np.abs(a_ - b_)
+            near = np.clip(1 - np.minimum(a_, b_) / 0.012, 0, 1)
+            d = d + 0.0075 * np.clip(1 - gap / 0.0065, 0, 1) ** 2 * near * past
         for c in joint_creases:
             d = smax(d, -c(p), 0.0025)
         for nl in nails:
@@ -499,16 +519,16 @@ def boot(side):
     Zl = np.array((0, 0, 1.0))
     to = frame((FOOT_X[side], 0.0, 0.0), Xl, Yl, Zl)
     R = np.stack([Xl, Yl, Zl])
-    sole = round_box(to((0, 0.02, 0.0135)), (0.052, 0.122, 0.0065), 0.013, R=R)
-    heel = round_box(to((0, -0.082, 0.014)), (0.054, 0.036, 0.012), 0.007, R=R)
-    toe = ellipsoid(to((0, 0.088, 0.057)), (0.064, 0.07, 0.05), R)
-    vamp = ellipsoid(to((0, 0.02, 0.072)), (0.062, 0.09, 0.062), R)
-    shaft = round_cone(to((0, -0.05, 0.055)), to((0, -0.028, BOOT_TOP)), 0.059, 0.051)
+    sole = round_box(to((0, 0.022, 0.016)), (0.06, 0.128, 0.0085), 0.014, R=R)     # thick chunky sole
+    heel = round_box(to((0, -0.084, 0.016)), (0.06, 0.038, 0.014), 0.008, R=R)
+    toe = ellipsoid(to((0, 0.09, 0.062)), (0.071, 0.076, 0.056), R)                # big rounded toe
+    vamp = ellipsoid(to((0, 0.02, 0.076)), (0.068, 0.094, 0.066), R)
+    shaft = round_cone(to((0, -0.05, 0.055)), to((0, -0.028, BOOT_TOP)), 0.064, 0.056)
     upper = union(toe, vamp, k=0.03)
     upper = union(upper, shaft, k=0.03)
-    upper = intersect(upper, lambda p: 0.024 - p[:, 2])
+    upper = intersect(upper, lambda p: 0.028 - p[:, 2])
     upper = intersect(upper, lambda p: p[:, 2] - (BOOT_TOP + 0.002), k=0.004)
-    collar = torus(to((0, -0.028, BOOT_TOP)), 0.051, 0.0085, (0, 0, 1))
+    collar = torus(to((0, -0.028, BOOT_TOP)), 0.056, 0.0095, (0, 0, 1))
     body = union(upper, collar, k=0.005)
 
     def full(p):
@@ -561,13 +581,13 @@ def boots_parts():
     bL, locL = boot("L")
 
     def masks(p):
-        sole = np.clip((0.03 - p[:, 2]) / 0.012, 0, 1)
+        sole = np.clip((0.034 - p[:, 2]) / 0.012, 0, 1)
         toes = np.clip((-p[:, 1] - 0.08) / 0.06, 0, 1) * 0.6
         z = np.zeros(len(p))
         return np.stack([sole, toes, z], -1)
     noise = [(14.0, 0.0022, 3), (40.0, 0.0007, 2)]
     return (lambda p: np.minimum(bR(p), bL(p))), locR + locL, noise, masks, \
-        ((-0.25, -0.17, -0.012), (0.25, 0.15, 0.185))
+        ((-0.27, -0.21, -0.012), (0.27, 0.16, 0.19))
 
 
 # ============================================================= mesher / export
@@ -637,7 +657,7 @@ def write_ply(path, verts, faces, colors=None):
 
 PARTS = {
     "head": (head_parts, 0.0013),
-    "hair": (hair_parts, 0.00105),
+    "hair": (hair_parts, 0.0009),   # fine grid for the thinner strands
     "body_skin": (body_skin_parts, 0.0017),
     "sweater": (sweater_parts, 0.0022),
     "shorts": (shorts_parts, 0.0022),
@@ -656,12 +676,16 @@ def shift_part(f, locs, masks, lo, hi, off):
 
 def landmarks():
     straps = strap_paths()
+    if not HAND_JOINTS:
+        for side, var in (("R", 0.0), ("L", 0.07)):
+            hand(side, var)
     return {
         "height": 1.0, "eye_radius": EYE_R,
         "eyes": {k: (np.add(v, HEAD_OFFSET)).round(5).tolist() for k, v in EYE_C.items()}, "gaze": EXPR["gaze"],
         "shoulder": SHOULDER, "elbow": ELBOW, "wrist": WRIST,
         "hip_x": HIP_X, "foot_x": FOOT_X, "shorts_top": SHORTS_TOP, "boot_top": BOOT_TOP,
         "straps": {k: v.round(5).tolist() for k, v in straps.items()},
+        "hands": HAND_JOINTS,   # finger joints [knuckle, middle, tip] index..pinky, thumb, palm end
         "expressions": list(EXPRESSIONS),
     }
 
